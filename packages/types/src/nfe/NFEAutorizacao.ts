@@ -794,6 +794,15 @@ export type Emit = {
     */
     CRT?: number;
     /**
+     * @param {number} tpRegimeIBSCBS - Regime de apuração do IBS e da CBS - [C21a] (NT 2026.005)
+     * 1=Simples Nacional (CRT 1 ou 2) com opção pelo regime regular do IBS e da CBS;
+     * 2=Regime Normal (CRT 3) com opção pendente pelo CRT 1, sem regime regular;
+     * 3=Regime Normal (CRT 3) com opção pendente pelo CRT 2, sem regime regular;
+     * 4=Regime Normal (CRT 3) com opção pendente pelo Simples (CRT 1 ou 2), com regime regular.
+     * Fora desses casos, não informar.
+     */
+    tpRegimeIBSCBS?: number;
+    /**
      * @param {string} IE - Inscrição Estadual do Emitente
      * Informar somente os algarismos, sem os caracteres de formatação (ponto, barra, hífen, etc.).
      * Para emitente contribuinte exclusivo do IBS/CBS sem Inscrição Estadual na UF (não contribuinte do ICMS), não informar a IE. (NT 2026.007)
@@ -1457,6 +1466,11 @@ export type Prod = {
      */
     indBemMovelUsado?: number;
     /**
+     * @param {string} cAtivSN - Código de atividade do Simples Nacional - [I17d] (NT 2026.005)
+     * 01, 02, 03, 04 ou 90. Somente para emitente optante do Simples Nacional ou com opção pendente.
+     */
+    cAtivSN?: string;
+    /**
      * @param {number} tpCredPresIBSZFM - Classificação para subapuração do IBS na ZFM - [I05k]
         Classificação conforme percentuais definidos no art. 450, § 1º, da LC 214/25 para o cálculo do crédito presumido:
         0 - Sem Crédito Presumido
@@ -1840,6 +1854,10 @@ export type IBSCBS = {
      * @param {gAjusteCompet} gAjusteCompet - Ajuste de Competência - [UB112]
      */
     gAjusteCompet?: gAjusteCompet;
+    /**
+     * @param {gTribSN} gTribSN - Composição do IBS e da CBS para o Simples Nacional - [UB115a] (NT 2026.005)
+     */
+    gTribSN?: gTribSN;
     /**
      * @param {gEstornoCred} gEstornoCred - Estorno de Crédito - [UB116]
      */
@@ -5246,6 +5264,10 @@ export type IBSCBSTot = {
      */
     gEstornoCred?: gEstornoCred_Totais;
     /**
+     * @param {gTribSN_Totais} gTribSN - Totais do IBS e da CBS do Simples Nacional - [W59h] (NT 2026.005)
+     */
+    gTribSN?: gTribSN_Totais;
+    /**
      * @param {number | string} vNFTot - Valor total da NF-e com IBS/CBS/IS - [W60]
      */
     vNFTot?: number | string;
@@ -6093,3 +6115,16 @@ export type NFeGerarXmlResponse = {
         xmlAssinado: string;
     }[];
 }
+/** [gTribSN] - Composição do IBS e da CBS para o Simples Nacional (NT 2026.005, UB115a). */
+export type gTribSN = {
+    /** [UB115b] Ausente quando o emitente tem excesso de sublimite (só a CBS vai no DAS). */
+    gIBSSN?: { pIBSSN: number | string; vIBSSN: number | string };
+    /** [UB115e] */
+    gCBSSN: { pCBSSN: number | string; vCBSSN: number | string };
+};
+
+/** [gTribSN] - Totais do IBS e da CBS do Simples Nacional (NT 2026.005, W59h). */
+export type gTribSN_Totais = {
+    vIBSSN: number | string;
+    vCBSSN: number | string;
+};
