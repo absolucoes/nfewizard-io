@@ -7,4 +7,4 @@ export { compactarXmlMdfe, analisarRespostaXmlMdfe, interpretarRetornoAutorizaca
 export type { OperacaoMdfe, RespostaMdfe } from './util/MDFeTransmissao.js';
 export { codigoUfMdfe } from './util/MDFeUf.js';
 export { montarXmlEventoMdfe } from './util/MDFeEvento.js';
-export type { DadosEventoMdfe, TipoEventoMdfe } from './util/MDFeEvento.js';
+export type { DadosEventoMdfe, TipoEventoMdfe, DocumentoIncluidoMdfe, PagamentoEventoMdfe } from './util/MDFeEvento.js';

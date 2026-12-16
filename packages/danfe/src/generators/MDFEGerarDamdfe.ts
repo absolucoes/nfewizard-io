@@ -158,15 +158,23 @@ export async function MDFE_GerarDamdfe(props: MDFEGerarDamdfeProps) {
         value(d, 'nCompra') ? 'Comprovante ' + value(d, 'nCompra') : '',
         'R$ ' + decimal(value(d, 'vValePed')),
     ].filter(Boolean).join(' · '));
+    // CIOT e contratantes (infANTT): desde a NT 2026.001 o CIOT é obrigatório no MDF-e de prestador (684), e o
+    // DAMDFE o mostra junto de quem o gerou, como o Anexo II do MOC pede para os dados da ANTT.
+    const docAntt = (n: NodeXml) => value(n, 'CNPJ') ? 'CNPJ ' + value(n, 'CNPJ') : value(n, 'CPF') ? 'CPF ' + value(n, 'CPF') : value(n, 'idEstrangeiro') ? 'Id. estrangeiro ' + value(n, 'idEstrangeiro') : '';
+    const ciotEContratantes = [
+        ...list(rodo.infANTT?.infCIOT).map((c: NodeXml) => ['CIOT ' + value(c, 'CIOT'), docAntt(c) ? 'responsável ' + docAntt(c) : ''].filter(Boolean).join(' · ')),
+        ...list(rodo.infANTT?.infContratante).map((c: NodeXml) => ['Contratante', value(c, 'xNome'), docAntt(c)].filter(Boolean).join(' · ')),
+    ];
     const lacres = [...list(rodo.lacRodo), ...list(inf.lacres)].map((l: NodeXml) => value(l, 'nLacre')).filter(Boolean);
     const linhasLacres = lacres.length ? [lacres.join(', ')] : [];
-    // Reboque, vale-pedágio e lacres só ocupam lugar quando o XML os traz.
+    // Reboque, CIOT, vale-pedágio e lacres só ocupam lugar quando o XML os traz.
     const hReboques = reboques.length ? alturaAuto(doc, w, reboques) : 0;
     const hVale = valePedagio.length ? alturaAuto(doc, w, valePedagio) : 0;
+    const hCiot = ciotEContratantes.length ? alturaAuto(doc, w, ciotEContratantes) : 0;
     const hLacres = lacres.length ? alturaAuto(doc, w, linhasLacres) : 0;
     // A lista de documentos ocupa o que sobra da folha depois do cabeçalho e dos campos de cima. O cabeçalho repete
     // em toda folha, então a conta vale para todas; a soma é a mesma das linhas desenhadas no laço abaixo.
-    const yDocs = 311 + 35 + 28 + 28 + 24 + 31 + 26 + 13 + LINHA_DOC + hReboques + hVale + hLacres;
+    const yDocs = 311 + 35 + 28 + 28 + 24 + 31 + 26 + 13 + LINHA_DOC + hReboques + hCiot + hVale + hLacres;
     const porFolha = Math.max(1, Math.floor((PAGE_H - 22 - yDocs) / LINHA_DOC));
     const folhas: LinhaDoc[][] = totalDocs ? paginarDocumentos(municipios, porFolha) : [[]];
     const pages = folhas.length;
@@ -188,6 +196,7 @@ export async function MDFE_GerarDamdfe(props: MDFEGerarDamdfeProps) {
         field(doc, MARGIN + w / 2, y, w / 2, 28, 'Tara do veículo de tração (kg)', value(vehicle, 'tara'));
         y += 28;
         if (hReboques) { fieldAuto(doc, MARGIN, y, w, hReboques, 'Veículos reboque (placa / UF, RENAVAM, tara, capacidade)', reboques); y += hReboques; }
+        if (hCiot) { fieldAuto(doc, MARGIN, y, w, hCiot, 'CIOT e contratantes (ANTT)', ciotEContratantes); y += hCiot; }
         if (hVale) { fieldAuto(doc, MARGIN, y, w, hVale, 'Vale-pedágio (fornecedora, responsável pelo pagamento, comprovante, valor)', valePedagio); y += hVale; }
         if (hLacres) { fieldAuto(doc, MARGIN, y, w, hLacres, 'Lacres', linhasLacres); y += hLacres; }
         field(doc, MARGIN, y, w / 2, 24, 'Seguro / seguradora', insurance);

@@ -52,7 +52,10 @@ export function prepararIdentificacaoMdfe(payload: MDFePayload, codigoNumerico?:
 const SCHEMA_EVENTO: Record<DadosEventoMdfe['tpEvento'], { elemento: string; schema: string }> = {
   '110111': { elemento: 'evCancMDFe', schema: 'evCancMDFe_v3.00.xsd' },
   '110112': { elemento: 'evEncMDFe', schema: 'evEncMDFe_v3.00.xsd' },
-  '110114': { elemento: 'evIncCondutorMDFe', schema: 'evIncCondutorMDFe_v3.00.xsd' }
+  '110114': { elemento: 'evIncCondutorMDFe', schema: 'evIncCondutorMDFe_v3.00.xsd' },
+  '110115': { elemento: 'evIncDFeMDFe', schema: 'evInclusaoDFeMDFe_v3.00.xsd' },
+  '110116': { elemento: 'evPagtoOperMDFe', schema: 'evPagtoOperMDFe_v3.00.xsd' },
+  '110118': { elemento: 'evAlteracaoPagtoServMDFe', schema: 'evAlteracaoPagtoServMDFe_v3.00.xsd' }
 };
 
 export class MDFeWizard {

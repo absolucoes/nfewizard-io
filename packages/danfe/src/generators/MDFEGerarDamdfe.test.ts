@@ -58,7 +58,7 @@ describe('MDFE_GerarDamdfe', () => {
 
 // MDF-e no formato do XSD 3.00: o RNTRC mora em `rodo/infANTT/RNTRC` (não em `emit` nem em `veicTracao`), e o veículo
 // leva RENAVAM e tara. Dados fictícios.
-const ANTT = '<infANTT><RNTRC>87654321</RNTRC><valePed><disp><CNPJForn>11222333000181</CNPJForn><CNPJPg>12345678000195</CNPJPg><nCompra>COMP-777</nCompra><vValePed>150.50</vValePed></disp></valePed></infANTT>';
+const ANTT = '<infANTT><RNTRC>87654321</RNTRC><infCIOT><CIOT>123456789012</CIOT><CNPJ>99888777000166</CNPJ></infCIOT><valePed><disp><CNPJForn>11222333000181</CNPJForn><CNPJPg>12345678000195</CNPJPg><nCompra>COMP-777</nCompra><vValePed>150.50</vValePed></disp></valePed><infContratante><xNome>Contratante Fictício</xNome><CNPJ>55444333000122</CNPJ></infContratante></infANTT>';
 const TRACAO_XSD = '<veicTracao><placa>ABC1D23</placa><RENAVAM>01234567890</RENAVAM><tara>8000</tara><capKG>30000</capKG><condutor><xNome>Motorista Fictício</xNome><CPF>12345678909</CPF></condutor><tpRod>03</tpRod><tpCar>02</tpCar><UF>GO</UF></veicTracao>';
 const REBOQUE_XSD = '<veicReboque><placa>REB1A11</placa><RENAVAM>09876543210</RENAVAM><tara>6000</tara><capKG>25000</capKG><tpCar>02</tpCar><UF>GO</UF></veicReboque>';
 const MODAL_XSD = '<infModal versaoModal="3.00"><rodo>' + ANTT + TRACAO_XSD + REBOQUE_XSD + '<lacRodo><nLacre>LAC-001</nLacre></lacRodo><lacRodo><nLacre>LAC-002</nLacre></lacRodo></rodo></infModal>';
@@ -112,6 +112,13 @@ describe('MDFE_GerarDamdfe: campos do leiaute 3.00 (RNTRC em infANTT, Anexo II d
     expect(plano).toContain('150,50');
   });
 
+  it('traz o CIOT com quem o gerou e o contratante (NT 2026.001)', async () => {
+    const { plano } = await texto(XML_XSD, 'ciot');
+    expect(plano).toContain('CIOT E CONTRATANTES');
+    expect(plano).toMatch(/CIOT 123456789012 · responsável CNPJ 99888777000166/);
+    expect(plano).toMatch(/Contratante · Contratante Fictício · CNPJ 55444333000122/);
+  });
+
   it('traz os lacres do modal e os do MDF-e', async () => {
     const comLacresDoMdfe = XML_XSD.replace('</infMDFe>', '<lacres><nLacre>LAC-MDFE-9</nLacre></lacres></infMDFe>');
     const { plano } = await texto(comLacresDoMdfe, 'lacres');
@@ -124,6 +131,7 @@ describe('MDFE_GerarDamdfe: campos do leiaute 3.00 (RNTRC em infANTT, Anexo II d
     const { plano } = await texto(XML, 'sem-extras');
     expect(plano).not.toContain('REBOQUE');
     expect(plano).not.toContain('LACRES');
+    expect(plano).not.toContain('CIOT E CONTRATANTES');
   });
 
   it('com todos os campos a lista de documentos continua cabendo na folha e nenhum documento se perde', async () => {
