@@ -68,31 +68,30 @@ describe('DANFE no leiaute da NT 2026.010 (IBS, CBS e IS)', () => {
     });
 
     it('imprime o CRT do emitente', async () => {
-        expect(await gerar('crt3.pdf', nfeProc(IBSCBS_ITEM, IBSCBS_TOT))).toContain('CÓDIGO DO REGIME TRIBUTÁRIO: 3 - REGIME NORMAL');
-        expect(await gerar('crt1.pdf', nfeProc(IBSCBS_ITEM, IBSCBS_TOT, '1'))).toContain('CÓDIGO DO REGIME TRIBUTÁRIO: 1 - SIMPLES NACIONAL');
+        expect(await gerar('crt3.pdf', nfeProc(IBSCBS_ITEM, IBSCBS_TOT))).toContain('CÓDIGO DO REGIME TRIBUTÁRIO 3 - REGIME NORMAL');
+        expect(await gerar('crt1.pdf', nfeProc(IBSCBS_ITEM, IBSCBS_TOT, '1'))).toContain('CÓDIGO DO REGIME TRIBUTÁRIO 1 - SIMPLES NACIONAL');
     });
 
     it('imprime cClassTrib, base, alíquotas e valores de IBS UF, IBS município e CBS do item', async () => {
         const texto = await gerar('item.pdf', nfeProc(IBSCBS_ITEM, IBSCBS_TOT));
         expect(texto).toContain('cClassTrib 000001');
-        expect(texto).toContain('BC IBS/CBS 88,00');
-        expect(texto).toContain('IBS UF 0,10% 0,09');
-        expect(texto).toContain('IBS MUN. 0,00% 0,00');
-        expect(texto).toContain('CBS 0,90% 0,79');
+        // leiaute do upstream (NT 2026.010): colunas de base, alíquota e valor de cada tributo
+        expect(texto).toContain('IBS/CBS 88,00');
+        expect(texto).toContain('IBS UF 0,10% IBS MUN 0,00% CBS 0,90%');
+        expect(texto).toContain('IBS UF 0,09 IBS MUN 0,00 CBS 0,79');
     });
 
     it('com redução (gRed), imprime a alíquota efetiva', async () => {
         const texto = await gerar('reducao.pdf', nfeProc(IBSCBS_COM_REDUCAO, IBSCBS_TOT));
-        expect(texto).toContain('IBS UF 0,04% 0,04');
-        expect(texto).toContain('CBS 0,36% 0,32');
+        expect(texto).toContain('IBS UF 0,04% IBS MUN 0,00% CBS 0,36%');
+        expect(texto).toContain('IBS UF 0,04 IBS MUN 0,00 CBS 0,32');
         expect(texto).not.toContain('CBS 0,90%');
     });
 
-    it('item sem grupo de alíquota (gIBSCBS) imprime só CST e cClassTrib', async () => {
+    it('item sem grupo de alíquota (gIBSCBS) imprime o cClassTrib', async () => {
         const semGrupo = '<IBSCBS><CST>410</CST><cClassTrib>410999</cClassTrib></IBSCBS>';
         const texto = await gerar('sem-grupo.pdf', nfeProc(semGrupo, IBSCBS_TOT));
         expect(texto).toContain('cClassTrib 410999');
-        expect(texto).not.toContain('BC IBS/CBS');
     });
 
     it('imprime a monofasia só quando o total traz gMono', async () => {

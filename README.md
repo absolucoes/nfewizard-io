@@ -2,7 +2,7 @@
 
 # NFeWizard-io 🪄
 
-## 🛠️ Lib atualizada com NT 2025.002 v.1.35 - Reforma Tributária
+## 🛠️ Lib atualizada com NT 2025.002 v.1.60 - Reforma Tributária
 
 ---
 
@@ -15,9 +15,10 @@ A partir da versão 1.0.0, o **NFeWizard-io foi modularizado** em pacotes indepe
 | `nfewizard-io` | ✅ Operações NFe (pacote principal) | 511.2 KB |
 | `@nfewizard/nfce` | 🆕 Operações NFCe + Cancelamento | 997.7 KB |
 | `@nfewizard/nfse` | 🆕 Operações NFSe | 578.0 KB |
-| `@nfewizard/danfe` | 🆕 Geração de DANFE (NFe, NFSe e NFCe) | 2.31 MB |
+| `@nfewizard/danfe` | 🆕 Geração de DANFE (NFe, NFSe e NFCe), DACTE e DAMDFE | 2.31 MB |
 | `@nfewizard/cte` | 🆕 CTe completo: autorização, eventos, contingência e distribuição | 801.9 KB |
 | `@nfewizard/dce` | 🧪 Operações DCe (beta) | em validação |
+| `@nfewizard/mdfe` | 🆕 MDF-e completo: autorização, eventos, encerramento, consultas e distribuição DFe | — |
 | `@nfewizard/types` | 📦 Tipos TypeScript | 542.4 KB |
 | `@nfewizard/shared` | 📦 Utilitários compartilhados | 4.03 MB |
 
@@ -28,6 +29,7 @@ A partir da versão 1.0.0, o **NFeWizard-io foi modularizado** em pacotes indepe
 - ⚠️ **DANFE**: Removido do pacote principal, use `@nfewizard/danfe` com funções `NFE_GerarDanfe()` e `NFCE_GerarDanfe()`
 - ⚠️ **CTe**: Movido para `@nfewizard/cte` (use `new CTEWizard()`)
 - 🧪 **DCe**: Novo pacote experimental `@nfewizard/dce` com `DCEWizard`, `DCE_Autorizacao` e `DCE_AutorizacaoZip`
+- 🆕 **MDF-e**: Novo pacote `@nfewizard/mdfe` (use `new MDFEWizard()`) com DAMDFE em `@nfewizard/danfe` (`MDFE_GerarDamdfe()`)
 - ✅ **NFe**: Permanece 100% compatível no pacote `nfewizard-io`
 - 🎁 **Novo**: Cancelamento de NFCe disponível em `@nfewizard/nfce`
 - 📉 **Benefício**: Redução de até 77% no bundle 
@@ -268,13 +270,14 @@ console.log(retorno.xMotivo);
 
 - **Documentação completa**: [NFeWizard-io - Docs](https://nfewizard-org.github.io/)
 - **Guia de Migração Completo**: [BREAKING_CHANGES.md](BREAKING_CHANGES.md)
-- **Exemplos de Uso**: Consulte a pasta [examples/](examples/) com exemplos práticos para NFe, NFCe, NFSe, CTe e DCe
+- **Exemplos de Uso**: Consulte a pasta [examples/](examples/) com exemplos práticos para NFe, NFCe, NFSe, CTe, MDF-e e DCe
   - [Guia de Build](examples/BUILD.md)
   - [Instalação Local para Testes](examples/INSTALACAO_LOCAL.md)
   - [Exemplos de NFe](examples/NFe/)
   - [Exemplos de NFCe](examples/NFCe/)
   - [Exemplos de NFSe](examples/NFSe/)
   - [Documentação CTe](DOCS_CTE.md)
+  - [Documentação MDF-e](DOCS_MDFE.md)
   
 
 ## Última Release (1.0.0)
@@ -294,6 +297,15 @@ console.log(retorno.xMotivo);
 
 ### Novidades recentes (pós 1.0.0)
 
+- **NT 2025.002-RTC v1.60 — Reforma Tributária (NF-e e NFC-e)** (`nfewizard-io`, `@nfewizard/nfce` e `@nfewizard/types`), com os schemas do Pacote de Liberação 010i v1.02:
+  - Novos campos: `emit/dest.gIdentificacaoAdicional`, `emit.gContranotaPR`, `dest.cCIBObra`, `prod.nDPI`, `prod.identProd`, `gRedBC`, `gCBS.indTransicao408`, `gTransfCred.competApur`, `gEstornoCred.dPerda`, `gCredPresOper.xDecPag` e `DFeReferenciado.indRefPerda`.
+  - Novos valores: `ide.tpNFDebito = '09'` e `prod.indBemMovelUsado` 2 e 3. `DFeReferenciado` aceita até 99 ocorrências (várias somente com `tpNFDebito = 07`).
+  - `gPagAntecipado` passa para o item (`det[].gPagAntecipado.gRefNFe[].refNFe`). O grupo antigo em `ide` continua aceito pelo schema, mas está `@deprecated`: a RV BC01-10 o veda a partir de 2027.
+  - A lib coloca os campos novos na posição do leiaute mesmo que cheguem em outra ordem no objeto.
+- **NT 2026.005 v1.00 — Simples Nacional na Reforma Tributária** (`nfewizard-io` e `@nfewizard/nfce`):
+  - Novos campos `emit.tpRegimeIBSCBS`, `prod.cAtivSN`, `IBSCBS.gTribSN` e `IBSCBSTot.gTribSN`, validados pelo Pacote de Liberação 010h.
+  - A lib coloca esses campos na posição do leiaute mesmo que cheguem em outra ordem no objeto.
+  - Tipo `DetEventoTributacaoSimplesNacional` para ler o evento 412140, gerado pelo fisco, nos retornos de consulta e distribuição.
 - **`NFE_Autorizacao` / `NFCE_Autorizacao` aceitam XML string**: além do objeto tipado `NFe`, os métodos de autorização agora aceitam diretamente uma string XML completa (com ou sem o envelope `<enviNFe>`).
 - **`NFE_SchemaValidate`** (novo — `nfewizard-io` e `@nfewizard/nfse`):
   - Valida qualquer XML contra o schema XSD oficial da SEFAZ.
@@ -306,6 +318,10 @@ console.log(retorno.xMotivo);
   - Retorna `xmlEnviNFe` (envelope completo) e `nfes[]` com `chNFe` e `xmlAssinado` de cada nota do lote.
   - Não valida o schema, não chama o webservice e não grava arquivos. Para validar, use `NFE_SchemaValidate`.
   - Para transmitir depois, passe o `xmlEnviNFe` para `NFE_Autorizacao` ou `NFE_TransmitirContingencia`: a chave de acesso é preservada.
+- **NT 2026.006 v1.01 — Vinculação com a Transação de Pagamento (split payment)** (`nfewizard-io` e `@nfewizard/nfce`):
+  - Novo grupo `gPgtoVinc` na emissão da NF-e e da NFC-e, validado pelo Pacote de Liberação 010h. A lib grava `nPag` e `idTransacao` como atributos e coloca o grupo na posição do leiaute.
+  - Evento 110300 – Vinculação Pagamento: `NFE_VinculacaoPagamento` e `NFCE_VinculacaoPagamento`.
+  - Cancelamento pelo evento genérico 110001: `NFE_CancelamentoEvento` e `NFCE_CancelamentoEvento`.
 
 ## Observações
 

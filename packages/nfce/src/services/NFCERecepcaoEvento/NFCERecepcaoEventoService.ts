@@ -15,7 +15,7 @@
  * along with NFeWizard-io. If not, see <https://www.gnu.org/licenses/>.
  */
 import { AxiosInstance, AxiosResponse } from 'axios';
-import { Environment, Utility, XmlBuilder, BaseNFE, ehEventoEconf, nomeDoEventoEconf, descEventoEconf, NFE_SchemaValidate, schemaDoLoteEconf, validarTamanhoDoLote } from '@nfewizard/shared';
+import { Environment, Utility, XmlBuilder, BaseNFE, ehEventoEconf, nomeDoEventoEconf, descEventoEconf, NFE_SchemaValidate, schemaDoLoteEconf, validarTamanhoDoLote, formatarDetEventoVinculacaoPagamento } from '@nfewizard/shared';
 import { EventoNFe, GenericObject, TipoEvento } from '@nfewizard/types/nfe';
 import { GerarConsultaImpl, NFERecepcaoEventoServiceImpl, SaveFilesImpl } from '@nfewizard/types/shared';
 import { logger } from '@nfewizard/shared';
@@ -132,6 +132,10 @@ export class NFCERecepcaoEventoService extends BaseNFE implements NFERecepcaoEve
             case '110750':
             case '110751':
                 return nomeDoEventoEconf(tpEvento) as string;
+            case '110300':
+                return 'Vinculação Pagamento';
+            case '110001':
+                return 'Cancelamento de Evento';
             default:
                 return 'Desconhecido';
         }
@@ -196,7 +200,7 @@ export class NFCERecepcaoEventoService extends BaseNFE implements NFERecepcaoEve
                         $: {
                             versao: "1.00",
                         },
-                        ...this.montarDetEvento(tpEvento, detEvento, cOrgao),
+                        ...(tpEvento === '110300' ? formatarDetEventoVinculacaoPagamento(detEvento) : this.montarDetEvento(tpEvento, detEvento, cOrgao)),
                     },
                 }
             }

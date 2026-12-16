@@ -28,6 +28,7 @@ Inclua também informações detalhadas sobre o erro:
     - Totalizadores e impostos
     - Informações adicionais
     - Suporte para múltiplas páginas
+    - **Reforma Tributária (NT 2026.010 v1.00)**: quando o XML traz `IBSCBS`, `IS` ou totais `IBSCBSTot`/`ISTot`, o DANFE imprime o bloco "Total do IBS / CBS / IS" (com os monofásicos só se existirem no XML), o Código do Regime Tributário (`CRT`) no quadro do emitente com a área reservada do "Tipo de Regime de Apuração do IBS e da CBS" (sem conteúdo, até NT futura) e a grade de itens no leiaute da NT (CST/CFOP, bases de cálculo, alíquotas e valores de ICMS, IBS UF, IBS Município, CBS, IS e IPI, além do `cClassTrib`). Com redução de alíquota ou compra governamental (`gRed`), a alíquota impressa é a efetiva (`pAliqEfet`); sem `gRed`, a vigente. XML sem grupos da Reforma Tributária mantém o leiaute clássico. Linhas facultativas (FCP, FCP retido por ST, DIFAL, FCP UF destino e ICMS monofásico) e o quadro do ISSQN só são impressos quando existem no XML, com valor diferente de zero (ISSQN: com `ISSQNtot`). Com `ide.tpImp = 2` e dados da Reforma Tributária, o PDF sai em **paisagem** (canhoto na lateral direita, seções em largura total, mesmos campos). O QR Code ampliado aguarda NT futura.
 
 - **DANFE para NFCe**: Geração do Documento Auxiliar da Nota Fiscal de Consumidor Eletrônica com:
     - QR Code para consulta
@@ -49,11 +50,17 @@ Inclua também informações detalhadas sobre o erro:
     - Documentos originários (NF-e, NF em papel e outros) com múltiplas páginas
     - Quadro específico por modal (rodoviário, aéreo, aquaviário, ferroviário, dutoviário e multimodal)
 
+- **DAMDFE para MDF-e**: Documento Auxiliar do Manifesto Eletrônico de Documentos Fiscais (retrato, A4) com:
+    - Código de barras CODE-128 e QR Code da consulta pública
+    - Protocolo de autorização, aviso de homologação e mensagem de contingência
+    - Quadro do modal (rodoviário, aéreo, aquaviário e ferroviário), seguro, lacres e observações
+    - Documentos vinculados (CT-e, NF-e e MDF-e) por município de descarga, com múltiplas páginas
+
 ## Características
 
-- ✅ **Suporta NFe, NFCe, NFSe e CTe**
-- ✅ **QR Code** para NFCe e CTe
-- ✅ **Código de barras** para NFe e CTe
+- ✅ **Suporta NFe, NFCe, NFSe, CTe e MDF-e**
+- ✅ **QR Code** para NFCe, CTe e MDF-e
+- ✅ **Código de barras** para NFe, CTe e MDF-e
 - ✅ **Download via webservice** para NFSe
 - ✅ **TypeScript** - Tipos completos incluídos
 - ✅ **Alta qualidade** - PDFs profissionais e bem formatados
@@ -130,6 +137,32 @@ import { CTE_GerarDacte } from '@nfewizard/danfe';
 await CTE_GerarDacte({
     data: fs.readFileSync('./cte.xml', 'utf8'),
     outputPath: './dacte.pdf'
+});
+```
+
+### DAMDFE para MDF-e
+
+```typescript
+import { MDFE_GerarDamdfe } from '@nfewizard/danfe';
+
+// Retorno de MDFE_Autorizacao (@nfewizard/mdfe): item de `xmls`
+const { MDFe, protMDFe } = retorno.xmls[0];
+
+await MDFE_GerarDamdfe({
+    data: { MDFe, protMDFe },
+    chave: protMDFe.infProt.chMDFe,
+    outputPath: './damdfe.pdf',
+    logo: './logo.png' // opcional
+});
+```
+
+Também é possível informar o XML autorizado (`mdfeProc`) no campo `xml`. A `chave` é opcional,
+pois é lida de `protMDFe.infProt.chMDFe` ou de `infMDFe.Id`:
+
+```typescript
+await MDFE_GerarDamdfe({
+    xml: fs.readFileSync('./mdfe-proc.xml', 'utf8'),
+    outputPath: './damdfe.pdf'
 });
 ```
 

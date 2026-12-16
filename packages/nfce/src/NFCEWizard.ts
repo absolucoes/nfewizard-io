@@ -16,7 +16,7 @@
  */
 
 import { NFeWizardProps } from '@nfewizard/types/shared';
-import { Cancelamento, CancelamentoPorSubstituicao, ConciliacaoFinanceira, CancelamentoConciliacaoFinanceira } from '@nfewizard/types/nfe';
+import { Cancelamento, CancelamentoPorSubstituicao, ConciliacaoFinanceira, CancelamentoConciliacaoFinanceira, CancelamentoEvento, VinculacaoPagamento } from '@nfewizard/types/nfe';
 import { Environment, Utility, XmlBuilder, GerarConsulta, SaveFiles, logger } from '@nfewizard/shared';
 import { AxiosInstance } from 'axios';
 import { NFCEAutorizacaoService } from './services/NFCEAutorizacao/NFCEAutorizacaoService.js';
@@ -25,6 +25,10 @@ import { NFCEAutorizacao } from './operations/NFCEAutorizacao/NFCEAutorizacao.js
 import { NFCECancelamento } from './operations/NFCERecepcaoEvento/NFCECancelamento.js';
 import { NFCEStatusServicoService } from './services/NFCEStatusServico/NFCEStatusServicoService.js';
 import { NFCEStatusServico } from './operations/NFCEStatusServico/NFCEStatusServico.js';
+import { NFCEVinculacaoPagamentoService } from './services/NFCERecepcaoEvento/NFCEVinculacaoPagamentoService.js';
+import { NFCEVinculacaoPagamento } from './operations/NFCERecepcaoEvento/NFCEVinculacaoPagamento.js';
+import { NFCECancelamentoEventoService } from './services/NFCERecepcaoEvento/NFCECancelamentoEventoService.js';
+import { NFCECancelamentoEvento } from './operations/NFCERecepcaoEvento/NFCECancelamentoEvento.js';
 
 /**
  * Tira a chave de acesso das linhas impressas no console: a chave identifica a venda
@@ -304,6 +308,83 @@ export class NFCEWizard {
         } catch (error: any) {
             logger.error(``, error, { context: 'NFCE_ConsultaStatusServico' });
             throw new Error(`NFCE_ConsultaStatusServico: ${error.message}`);
+        }
+    }
+
+    /**
+     * Obtém a instância do Environment (para acesso avançado)
+     */
+    getEnvironment(): Environment {
+        return this.environment;
+    }
+
+    /**
+     * Vinculação Pagamento (110300, NT 2026.006): vincula uma transação de pagamento
+     * (split payment) a uma NFCe autorizada
+     * @param evento - Dados do evento de vinculação
+     * @returns Resultado do evento
+     */
+    async NFCE_VinculacaoPagamento(evento: VinculacaoPagamento): Promise<any> {
+        try {
+            const eventoComModelo = {
+                ...evento,
+                modelo: '65'
+            };
+
+            const nfceVinculacaoPagamentoService = new NFCEVinculacaoPagamentoService(
+                this.environment,
+                this.utility,
+                this.xmlBuilder,
+                this.axios,
+                this.saveFiles,
+                this.gerarConsulta
+            );
+            const nfceVinculacaoPagamento = new NFCEVinculacaoPagamento(nfceVinculacaoPagamentoService);
+            const response = await nfceVinculacaoPagamento.Exec(eventoComModelo);
+
+            console.log('Retorno NFCE_VinculacaoPagamento');
+            console.table(semChaveDeAcesso(response.xMotivos));
+            console.log('===================================');
+
+            return response;
+        } catch (error: any) {
+            logger.error(``, error, { context: 'NFCE_VinculacaoPagamento' });
+            throw new Error(`NFCE_VinculacaoPagamento: ${error.message}`);
+        }
+    }
+
+    /**
+     * Cancelamento de Evento (110001, NT 2025.002): cancela um evento autorizado,
+     * como a Vinculação Pagamento
+     * @param evento - Dados do evento de cancelamento
+     * @returns Resultado do evento
+     */
+    async NFCE_CancelamentoEvento(evento: CancelamentoEvento): Promise<any> {
+        try {
+            const eventoComModelo = {
+                ...evento,
+                modelo: '65'
+            };
+
+            const nfceCancelamentoEventoService = new NFCECancelamentoEventoService(
+                this.environment,
+                this.utility,
+                this.xmlBuilder,
+                this.axios,
+                this.saveFiles,
+                this.gerarConsulta
+            );
+            const nfceCancelamentoEvento = new NFCECancelamentoEvento(nfceCancelamentoEventoService);
+            const response = await nfceCancelamentoEvento.Exec(eventoComModelo);
+
+            console.log('Retorno NFCE_CancelamentoEvento');
+            console.table(semChaveDeAcesso(response.xMotivos));
+            console.log('===================================');
+
+            return response;
+        } catch (error: any) {
+            logger.error(``, error, { context: 'NFCE_CancelamentoEvento' });
+            throw new Error(`NFCE_CancelamentoEvento: ${error.message}`);
         }
     }
 

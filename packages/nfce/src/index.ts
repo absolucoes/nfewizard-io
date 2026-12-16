@@ -24,6 +24,8 @@ export { NFCEAutorizacao } from './operations/NFCEAutorizacao/NFCEAutorizacao.js
 export { NFCERetornoAutorizacao } from './operations/NFCERetornoAutorizacao/NFCERetornoAutorizacao.js';
 export { NFCECancelamento } from './operations/NFCERecepcaoEvento/NFCECancelamento.js';
 export { NFCEStatusServico } from './operations/NFCEStatusServico/NFCEStatusServico.js';
+export { NFCEVinculacaoPagamento } from './operations/NFCERecepcaoEvento/NFCEVinculacaoPagamento.js';
+export { NFCECancelamentoEvento } from './operations/NFCERecepcaoEvento/NFCECancelamentoEvento.js';
 
 // NFCe Services
 export { NFCEAutorizacaoService } from './services/NFCEAutorizacao/NFCEAutorizacaoService.js';
@@ -31,6 +33,8 @@ export { NFCERetornoAutorizacaoService } from './services/NFCERetornoAutorizacao
 export { NFCECancelamentoService } from './services/NFCERecepcaoEvento/NFCECancelamentoService.js';
 export { NFCERecepcaoEventoService } from './services/NFCERecepcaoEvento/NFCERecepcaoEventoService.js';
 export { NFCEStatusServicoService } from './services/NFCEStatusServico/NFCEStatusServicoService.js';
+export { NFCEVinculacaoPagamentoService } from './services/NFCERecepcaoEvento/NFCEVinculacaoPagamentoService.js';
+export { NFCECancelamentoEventoService } from './services/NFCERecepcaoEvento/NFCECancelamentoEventoService.js';
 
 // NFCe Utilities
 export { generateQRCodeURLOnline, generateQRCodeURLOffline } from './services/NFCEAutorizacao/util/NFCEQRCode.js';
