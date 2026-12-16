@@ -218,10 +218,12 @@ jobs:
           if [ -n "$existente" ]; then
             gh pr edit "$existente" --title "$titulo" --body-file "$RUNNER_TEMP/corpo-final.md"
             for r in conflito-upstream teste-quebrado upstream-verde; do gh pr edit "$existente" --remove-label "$r" 2>/dev/null || true; done
-            gh pr edit "$existente" --add-label "$rotulo"
+            # o rótulo é só sinalização: token sem permissão de Issues não enxerga rótulos, e isso não pode derrubar a sincronização
+            gh pr edit "$existente" --add-label "$rotulo" || echo "::warning::Não deu para pôr o rótulo $rotulo no PR #$existente (o token precisa de Issues: read and write)."
             if [ -n "$rascunho" ]; then gh pr ready "$existente" --undo || true; else gh pr ready "$existente" || true; fi
             echo "PR atualizado: #$existente ($rotulo)" | tee -a "$GITHUB_STEP_SUMMARY"
           else
-            url=$(gh pr create --base vanir/main --head "$branch" --title "$titulo" --body-file "$RUNNER_TEMP/corpo-final.md" --label "$rotulo" $rascunho)
+            url=$(gh pr create --base vanir/main --head "$branch" --title "$titulo" --body-file "$RUNNER_TEMP/corpo-final.md" $rascunho)
+            gh pr edit "$url" --add-label "$rotulo" || echo "::warning::Não deu para pôr o rótulo $rotulo em $url (o token precisa de Issues: read and write)."
             echo "PR aberto: $url ($rotulo)" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
