@@ -1438,7 +1438,9 @@ class NFeGerarDanfe {
                 valores.push(linha('IPI', fmt(ipi.vIPI)));
             }
 
+            // Correção do Vanir: o leiaute RTC do upstream não tem coluna de código e deixava o cProd fora do DANFE
             const complementos = [
+                item.prod.cProd ? `Cód. ${item.prod.cProd}` : '',
                 item.prod.NCM ? `NCM ${item.prod.NCM}` : '',
                 rtc.cClassTrib ? `cClassTrib ${rtc.cClassTrib}` : '',
             ].filter(Boolean).join('  ');

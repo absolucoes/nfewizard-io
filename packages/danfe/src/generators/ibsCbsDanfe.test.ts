@@ -75,6 +75,8 @@ describe('DANFE no leiaute da NT 2026.010 (IBS, CBS e IS)', () => {
     it('imprime cClassTrib, base, alíquotas e valores de IBS UF, IBS município e CBS do item', async () => {
         const texto = await gerar('item.pdf', nfeProc(IBSCBS_ITEM, IBSCBS_TOT));
         expect(texto).toContain('cClassTrib 000001');
+        // correção do Vanir: o código do produto continua no DANFE no leiaute RTC
+        expect(texto).toContain("Cód. P1");
         // leiaute do upstream (NT 2026.010): colunas de base, alíquota e valor de cada tributo
         expect(texto).toContain('IBS/CBS 88,00');
         expect(texto).toContain('IBS UF 0,10% IBS MUN 0,00% CBS 0,90%');
