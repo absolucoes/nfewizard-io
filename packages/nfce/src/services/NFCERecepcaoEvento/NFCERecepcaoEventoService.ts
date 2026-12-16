@@ -15,7 +15,11 @@
  * along with NFeWizard-io. If not, see <https://www.gnu.org/licenses/>.
  */
 import { AxiosInstance, AxiosResponse } from 'axios';
+<<<<<<< HEAD
 import { Environment, Utility, XmlBuilder, BaseNFE, ehEventoEconf, nomeDoEventoEconf, descEventoEconf, NFE_SchemaValidate, schemaDoLoteEconf, validarTamanhoDoLote } from '@nfewizard/shared';
+=======
+import { Environment, Utility, XmlBuilder, BaseNFE, formatarDetEventoVinculacaoPagamento } from '@nfewizard/shared';
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
 import { EventoNFe, GenericObject, TipoEvento } from '@nfewizard/types/nfe';
 import { GerarConsultaImpl, NFERecepcaoEventoServiceImpl, SaveFilesImpl } from '@nfewizard/types/shared';
 import { logger } from '@nfewizard/shared';
@@ -127,11 +131,18 @@ export class NFCERecepcaoEventoService extends BaseNFE implements NFERecepcaoEve
         switch (tpEvento) {
             case '110111':
                 return 'Cancelamento';
+<<<<<<< HEAD
             case '110112':
                 return 'Cancelamento por Substituição';
             case '110750':
             case '110751':
                 return nomeDoEventoEconf(tpEvento) as string;
+=======
+            case '110300':
+                return 'Vinculação Pagamento';
+            case '110001':
+                return 'Cancelamento de Evento';
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
             default:
                 return 'Desconhecido';
         }
@@ -196,7 +207,11 @@ export class NFCERecepcaoEventoService extends BaseNFE implements NFERecepcaoEve
                         $: {
                             versao: "1.00",
                         },
+<<<<<<< HEAD
                         ...this.montarDetEvento(tpEvento, detEvento, cOrgao),
+=======
+                        ...(tpEvento === '110300' ? formatarDetEventoVinculacaoPagamento(detEvento) : detEvento),
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
                     },
                 }
             }

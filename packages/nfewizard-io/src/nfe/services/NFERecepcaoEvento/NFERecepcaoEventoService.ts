@@ -15,11 +15,18 @@
  * along with NFeWizard-io. If not, see <https://www.gnu.org/licenses/>.
  */
 import { AxiosInstance, AxiosResponse } from 'axios';
+<<<<<<< HEAD
 import { Environment, Utility, XmlBuilder, BaseNFE, modeloSvcPorChave, ehEventoEconf, nomeDoEventoEconf, descEventoEconf, NFE_SchemaValidate, schemaDoLoteEconf, validarTamanhoDoLote, ORGAO_ECONF_NFE } from '@nfewizard/shared';
+=======
+import { Environment, Utility, XmlBuilder, BaseNFE, formatarDetEventoVinculacaoPagamento } from '@nfewizard/shared';
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
 import { EventoNFe, GenericObject, TipoEvento } from '@nfewizard/types/nfe';
 import { GerarConsultaImpl, NFERecepcaoEventoServiceImpl, SaveFilesImpl } from '@nfewizard/types/shared';
 import { logger } from '@nfewizard/shared';
 import { Agent } from 'http';
+
+/** Eventos autorizados exclusivamente na SVRS (NT 2025.002-RTC, item 8): 112150 - Atualização da Data de Previsão de Entrega */
+const EVENTOS_SVRS = ['112150'];
 
 export class NFERecepcaoEventoService extends BaseNFE implements NFERecepcaoEventoServiceImpl {
     tpEvento: string;
@@ -134,9 +141,18 @@ export class NFERecepcaoEventoService extends BaseNFE implements NFERecepcaoEven
                 return 'Cancelamento';
             case '110140':
                 return 'EPEC';
+<<<<<<< HEAD
             case '110750':
             case '110751':
                 return nomeDoEventoEconf(tpEvento) as string;
+=======
+            case '110300':
+                return 'Vinculação Pagamento';
+            case '110001':
+                return 'Cancelamento de Evento';
+            case '112150':
+                return 'Atualização da Data de Previsão de Entrega';
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
             default:
                 return 'Desconhecido';
         }
@@ -147,9 +163,11 @@ export class NFERecepcaoEventoService extends BaseNFE implements NFERecepcaoEven
             context: 'NFERecepcaoEventoService',
         });
         const nacional = evento.filter(event => ['210210', '210200', '210220', '210240', '110140'].includes(event.tpEvento));
-        const regional = evento.filter(event => !['210210', '210200', '210220', '210240', '110140'].includes(event.tpEvento));
+        // Eventos da NT 2025.002-RTC autorizados exclusivamente na SVRS (não na SEFAZ da UF autorizadora)
+        const svrs = evento.filter(event => EVENTOS_SVRS.includes(event.tpEvento));
+        const regional = evento.filter(event => !['210210', '210200', '210220', '210240', '110140', ...EVENTOS_SVRS].includes(event.tpEvento));
 
-        return { nacional, regional };
+        return { nacional, regional, svrs };
     }
 
     /**
@@ -203,10 +221,14 @@ export class NFERecepcaoEventoService extends BaseNFE implements NFERecepcaoEven
                         $: {
                             versao: "1.00",
                         },
+<<<<<<< HEAD
                         // descEvento é enumeração fixa no XSD do ECONF; vem antes do resto por causa da sequência
                         ...(ehEventoEconf(tpEvento)
                             ? (({ descEvento: _ignorado, ...resto }: any) => ({ descEvento: descEventoEconf(tpEvento), ...resto }))(detEvento || {})
                             : detEvento),
+=======
+                        ...(tpEvento === '110300' ? formatarDetEventoVinculacaoPagamento(detEvento) : detEvento),
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
                     },
                 }
             }
@@ -325,15 +347,23 @@ export class NFERecepcaoEventoService extends BaseNFE implements NFERecepcaoEven
         let xmlConsulta: string = '';
         let xmlConsultaSoap: string = '';
         const ambienteNacional = tipoAmbiente === 0 ? true : false;
+<<<<<<< HEAD
         const modelo = ambienteNacional ? this.getModelo() : this.getModeloRegional(evento);
         const ContentType = this.setContentType(modelo);
+=======
+        const ambienteSVRS = tipoAmbiente === 2;
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
         try {
             // Gerando XML para consulta de Status do Serviço
             xmlConsulta = this.gerarXmlRecepcaoEvento(evento, idLote, ambienteNacional);
 
+<<<<<<< HEAD
             await this.validarLoteEconf(evento, xmlConsulta);
 
             const { xmlFormated, agent, webServiceUrl, action } = await this.gerarConsulta.gerarConsulta(xmlConsulta, this.metodo, ambienteNacional || this.isAmbienteNacional(this.tpEvento), '', modelo);
+=======
+            const { xmlFormated, agent, webServiceUrl, action } = await this.gerarConsulta.gerarConsulta(xmlConsulta, this.metodo, ambienteNacional || this.isAmbienteNacional(this.tpEvento), '', ambienteSVRS && this.modelo === 'NFe' ? 'NFeSVRS' : this.getModelo());
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
 
             xmlConsultaSoap = xmlFormated;
 
@@ -342,7 +372,7 @@ export class NFERecepcaoEventoService extends BaseNFE implements NFERecepcaoEven
             return xmlRetorno.data
         } finally {
             // Salva XML de Consulta
-            const fileName = ambienteNacional ? 'RecepcaoEvento[Nacional]-consulta' : 'RecepcaoEvento[Regional]-consulta'
+            const fileName = ambienteNacional ? 'RecepcaoEvento[Nacional]-consulta' : ambienteSVRS ? 'RecepcaoEvento[SVRS]-consulta' : 'RecepcaoEvento[Regional]-consulta'
             this.utility.salvaConsulta(xmlConsulta, xmlConsultaSoap, this.metodo, fileName);
         }
     }
@@ -350,8 +380,12 @@ export class NFERecepcaoEventoService extends BaseNFE implements NFERecepcaoEven
     async Exec(data: EventoNFe) {
 
             const { evento, idLote, modelo } = data;
+<<<<<<< HEAD
             validarTamanhoDoLote(evento);
             const { nacional, regional } = this.separaEventosPorAmbiente(evento);
+=======
+            const { nacional, regional, svrs } = this.separaEventosPorAmbiente(evento);
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
 
             if (modelo === '65') this.modelo = 'NFCe';
 
@@ -369,6 +403,17 @@ export class NFERecepcaoEventoService extends BaseNFE implements NFERecepcaoEven
 
                 this.trataRetorno(responseNacionalInJson);
                 finalResponseInJson.push(responseNacionalInJson)
+            }
+
+            if (svrs.length > 0) {
+                const retornoSVRS = await this.enviaEvento(svrs, idLote, 2);
+
+                const responseSVRSInJson = this.utility.verificaRejeicao(retornoSVRS, this.metodo);
+
+                this.utility.salvaRetorno(retornoSVRS, responseSVRSInJson, this.metodo, 'RecepcaoEvento[SVRS]-retorno');
+
+                this.trataRetorno(responseSVRSInJson);
+                finalResponseInJson.push(responseSVRSInJson)
             }
 
             if (regional.length > 0) {

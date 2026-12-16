@@ -25,7 +25,11 @@ import { NFeGerarDanfe } from './NFEGerarDanfe.js';
 import { NFCeGerarDanfe } from './NFCEGerarDanfe.js';
 import { NFSeGerarDanfe, NFSeGerarDanfeFromXml, NFSeDanfeGenerator } from './NFSeGerarDanfe.js';
 import { CTeGerarDacte } from './CTEGerarDacte.js';
+<<<<<<< HEAD
 import { MDFE_GerarDamdfe } from './MDFEGerarDamdfe.js';
+=======
+import { MDFeGerarDamdfe, MDFE_GerarDamdfe } from './MDFEGerarDamdfe.js';
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
 import { XmlParser } from '@nfewizard/shared';
 import type { NFEGerarDanfeProps } from '@nfewizard/types/nfe';
 import type { CTEGerarDacteProps } from '@nfewizard/types/cte';
@@ -36,7 +40,11 @@ import type { NFSeGerarDanfeFromXmlProps, NFSeGerarDanfeProps } from './NFSeGera
 type NFCEGerarDanfePropsLocal = NFEGerarDanfeProps;
 
 // Exporta as classes originais
+<<<<<<< HEAD
 export { NFeGerarDanfe, NFCeGerarDanfe, NFSeGerarDanfe, NFSeGerarDanfeFromXml, NFSeDanfeGenerator, CTeGerarDacte, MDFE_GerarDamdfe };
+=======
+export { NFeGerarDanfe, NFCeGerarDanfe, NFSeGerarDanfe, NFSeGerarDanfeFromXml, NFSeDanfeGenerator, CTeGerarDacte, MDFeGerarDamdfe, MDFE_GerarDamdfe };
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
 export type { NFSeGerarDanfeProps, NFSeGerarDanfeFromXmlProps };
 export type {
     InfNFSe,

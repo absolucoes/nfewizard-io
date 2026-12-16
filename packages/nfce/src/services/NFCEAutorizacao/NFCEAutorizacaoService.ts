@@ -15,9 +15,10 @@
  * along with NFeWizard-io. If not, see <https://www.gnu.org/licenses/>.
  */
 import { AxiosInstance, AxiosResponse } from 'axios';
-import { XmlParser, Environment, Utility, XmlBuilder, ValidaCPFCNPJ, BaseNFE, mountCOFINS, mountICMS, mountPIS, logger } from '@nfewizard/shared';
+import { XmlParser, Environment, Utility, XmlBuilder, ValidaCPFCNPJ, BaseNFE, mountCOFINS, mountICMS, mountPIS, ordenarCamposSimplesNacional, ordenarIde, logger } from '@nfewizard/shared';
 import { GenericObject, LayoutNFe, NFe, ProtNFe } from '@nfewizard/types/nfe';
 import { GerarConsultaImpl, NFCEAutorizacaoServiceImpl, SaveFilesImpl } from '@nfewizard/types/shared';
+import { formatarGrupoPgtoVinc } from '@nfewizard/shared';
 import { format } from 'date-fns';
 import {
     generateQRCodeURLOffline,
@@ -187,6 +188,7 @@ class NFCEAutorizacaoService extends BaseNFE implements NFCEAutorizacaoServiceIm
     }
 
     private diaEmissao(dhEmi: string) {
+<<<<<<< HEAD
         // O dia é o do próprio texto do dhEmi (AAAA-MM-DDThh:mm:ss-03:00), no fuso do emitente.
         // new Date(...).getDate() usaria o fuso do processo (UTC no container) e erraria o dia
         // entre 21:00 e 23:59 de Brasília.
@@ -213,6 +215,14 @@ class NFCEAutorizacaoService extends BaseNFE implements NFCEAutorizacaoServiceIm
             return { tipo: 3, id: String(dest.idEstrangeiro) };
         }
         return { tipo: '', id: '' };
+=======
+        // Extrai o dia (DD) diretamente da string ISO para evitar problemas de fuso horário UTC.
+        // Em servidores UTC, getDate() retorna o dia seguinte durante a janela 21:00-23:59 BRT,
+        // e o QR Code da contingência offline deixa de corresponder ao documento.
+        const match = String(dhEmi).match(/^\d{4}-\d{2}-(\d{2})/);
+        if (match) return match[1];
+        return new Date(dhEmi).getUTCDate().toString().padStart(2, '0');
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
     }
 
     private calcularModulo11(sequencia: string) {
@@ -421,6 +431,8 @@ class NFCEAutorizacaoService extends BaseNFE implements NFCEAutorizacaoServiceIm
                 }
             }
 
+            formatarGrupoPgtoVinc(NFe.infNFe);
+
             const { nfe: { idCSC, tokenCSC } } = this.environment.getConfig();
             const versaoQRCode = this.versaoQRCode();
 
@@ -442,6 +454,9 @@ class NFCEAutorizacaoService extends BaseNFE implements NFCEAutorizacaoServiceIm
                 }
             }
             NFe = nfeWithQrCode;
+
+            ordenarCamposSimplesNacional(NFe.infNFe);
+            ordenarIde(NFe.infNFe);
 
             const xmlObject = {
                 $: {

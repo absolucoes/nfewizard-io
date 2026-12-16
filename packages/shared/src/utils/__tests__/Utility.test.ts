@@ -109,6 +109,7 @@ describe('Utility - Autorização com alerta (NT 2026.002)', () => {
     });
 });
 
+<<<<<<< HEAD
 describe('Utility - nome do log de consulta/retorno', () => {
     // Sem nome de log o finally de salvaConsulta/salvaRetorno lançava e escondia a resposta da SEFAZ:
     // o CT-e autorizado aparecia no Vanir como "Requisição de nome para método não implementado".
@@ -122,5 +123,36 @@ describe('Utility - nome do log de consulta/retorno', () => {
 
     it('rejeita nome de método com caminho ou símbolo', () => {
         expect(() => (utility('GO') as any).getRequestLogFileName('../x', 'consulta')).toThrow();
+=======
+describe('Utility - URLs de MDF-e (SVRS, Ambiente Nacional)', () => {
+    it('resolve todos os serviços na SVRS, independentemente da UF do emitente', () => {
+        const base = 'https://mdfe-homologacao.svrs.rs.gov.br/ws';
+        for (const UF of ['PR', 'SP', 'BA']) {
+            const u = utility(UF);
+            expect(u.getWebServiceUrl('MDFeAutorizacao', false, '3.00', 'MDFe')).toBe(`${base}/MDFeRecepcaoSinc/MDFeRecepcaoSinc.asmx`);
+            expect(u.getWebServiceUrl('MDFeStatusServico', false, '3.00', 'MDFe')).toBe(`${base}/MDFeStatusServico/MDFeStatusServico.asmx`);
+            expect(u.getWebServiceUrl('MDFeConsultaProtocolo', false, '3.00', 'MDFe')).toBe(`${base}/MDFeConsulta/MDFeConsulta.asmx`);
+            expect(u.getWebServiceUrl('MDFeConsultaNaoEncerrados', false, '3.00', 'MDFe')).toBe(`${base}/MDFeConsNaoEnc/MDFeConsNaoEnc.asmx`);
+            expect(u.getWebServiceUrl('MDFeRecepcaoEvento', false, '3.00', 'MDFe')).toBe(`${base}/MDFeRecepcaoEvento/MDFeRecepcaoEvento.asmx`);
+            expect(u.getWebServiceUrl('MDFeDistribuicaoDFe', true, '1.00', 'MDFe')).toBe(`${base}/MDFeDistribuicaoDFe/MDFeDistribuicaoDFe.asmx`);
+        }
+    });
+
+    it('usa os endereços de produção e o QR Code do Portal Nacional', () => {
+        const u = utility('PR', 1);
+        expect(u.getWebServiceUrl('MDFeAutorizacao', false, '3.00', 'MDFe'))
+            .toBe('https://mdfe.svrs.rs.gov.br/ws/MDFeRecepcaoSinc/MDFeRecepcaoSinc.asmx');
+        expect(u.getWebServiceUrl('MDFeQrCode', false, '3.00', 'MDFe')).toBe('https://dfe-portal.svrs.rs.gov.br/mdfe/qrCode');
+    });
+
+    it('informa método e action SOAP do serviço e rejeita serviço desconhecido', () => {
+        const u = utility('PR');
+        expect(u.getSoapInfo('PR', 'MDFeAutorizacao')).toEqual({
+            method: 'http://www.portalfiscal.inf.br/mdfe/wsdl/MDFeRecepcaoSinc',
+            action: 'http://www.portalfiscal.inf.br/mdfe/wsdl/MDFeRecepcaoSinc/mdfeRecepcao',
+        });
+        expect(() => u.getSoapInfo('PR', 'MDFeInexistente')).toThrow('Método MDFe não encontrado');
+        expect(() => u.getWebServiceUrl('MDFeInexistente', false, '3.00', 'MDFe')).toThrow('url para o webservice MDFe');
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
     });
 });

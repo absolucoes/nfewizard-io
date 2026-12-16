@@ -40,6 +40,8 @@ export {
     validarTamanhoDoLote,
 } from './econf.js';
 export { mountICMS, mountPIS, mountCOFINS } from './NFEImposto.js';
+export { ordenarCamposSimplesNacional, ordenarCamposRtcV160 } from './ordenarCamposSimplesNacional.js';
+export { ordenarIde } from './ordenarIde.js';
 export { NFE_SchemaValidate } from './validateSchema.js';
 export type {
     SchemaValidator,
@@ -48,3 +50,4 @@ export type {
     SchemaValidationIssue,
     SchemaValidationResult,
 } from './validateSchema.js';
+export { formatarGrupoPgtoVinc, formatarDetEventoVinculacaoPagamento } from './vinculacaoPagamento.js';

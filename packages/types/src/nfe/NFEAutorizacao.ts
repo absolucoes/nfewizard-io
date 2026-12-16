@@ -127,6 +127,11 @@ export type InfNFe = {
      */
     infIntermed?: InfIntermed;
     /**
+     * @param {gPgtoVinc} gPgtoVinc - Informações da Vinculação com a Transação de Pagamento (split payment) - [YC01] (NT 2026.006)
+     * Informar quando a transação de pagamento for iniciada antes da emissão do DF-e, como um boleto ou um QR Code Pix dinâmico gerado antes da nota.
+     */
+    gPgtoVinc?: gPgtoVinc;
+    /**
      * @param {InfAdic} infAdic - Grupo do Intermediador da Transação	
      */
     infAdic?: InfAdic;
@@ -356,6 +361,11 @@ export type DFeReferenciado = {
      * Se o documento referenciado não tiver item, indicar "1"
      */
     nItem?: number;
+    /**
+     * @param {1 | 2 | 3} indRefPerda - Indicador de referência de perda - [VC04] (NT 2025.002 v1.60)
+     * 1=IBS/CBS; 2=ICMS; 3=ambos (nota de débito por perda em estoque)
+     */
+    indRefPerda?: 1 | 2 | 3;
 }
 
 /**
@@ -500,7 +510,8 @@ export type Ide = {
         05=Transferência de crédito na sucessão;
         06=Pagamento antecipado;
         07=Perda em estoque;
-        08=Desenquadramento do SN
+        08=Desenquadramento do SN;
+        09=Retorno por recusa parcial na entrega (emitida pelo Destinatário) (NT 2025.002 v1.60)
      */
     tpNFDebito?: number;
     /**
@@ -577,6 +588,9 @@ export type Ide = {
      * @param {gPagAntecipado} gPagAntecipado - Grupo de notas de antecipação de pagamento - [BB01]
      * 
      * Informado para abater as parcelas de antecipação de pagamento, conforme Art. 10. § 4º
+     *
+     * @deprecated NT 2025.002 v1.60: o grupo passa a ser informado no item (`det[].gPagAntecipado`, VD01).
+     * O schema ainda aceita o grupo no `ide`, mas a RV BC01-10 (onda 3, homologação 29/03/2027 e produção 26/04/2027) veda o preenchimento aqui.
      */
     gPagAntecipado?: gPagAntecipado[] | gPagAntecipado;
 }
@@ -794,6 +808,7 @@ export type Emit = {
     */
     CRT?: number;
     /**
+<<<<<<< HEAD
      * @param {number} tpRegimeIBSCBS - Regime de apuração do IBS e da CBS - [C21a] (NT 2026.005)
      * 1=Simples Nacional (CRT 1 ou 2) com opção pelo regime regular do IBS e da CBS;
      * 2=Regime Normal (CRT 3) com opção pendente pelo CRT 1, sem regime regular;
@@ -802,6 +817,16 @@ export type Emit = {
      * Fora desses casos, não informar.
      */
     tpRegimeIBSCBS?: number;
+=======
+     * @param {1 | 2 | 3 | 4} tpRegimeIBSCBS - Tipo de Regime de Apuração do IBS e da CBS - [C21a] (NT 2026.005)
+     * 1=Contribuinte do Simples Nacional (CRT=1 ou 2) com opção pelo regime regular do IBS e da CBS;
+     * 2=Contribuinte do Regime Normal (CRT=3) com opção pendente pelo CRT="1-Simples Nacional", sem regime regular do IBS e da CBS;
+     * 3=Contribuinte do Regime Normal (CRT=3) com opção pendente pelo CRT="2-Simples Nacional, excesso sublimite de receita bruta", sem regime regular do IBS e da CBS;
+     * 4=Contribuinte do Regime Normal (CRT=3) com opção pendente pelo Simples Nacional (CRT=1 ou 2), com regime regular do IBS e da CBS.
+     * Não informar fora desses casos. No XML vem logo depois do CRT; a lib reposiciona o campo se ele estiver em outra posição do objeto.
+     */
+    tpRegimeIBSCBS?: 1 | 2 | 3 | 4;
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
     /**
      * @param {string} IE - Inscrição Estadual do Emitente
      * Informar somente os algarismos, sem os caracteres de formatação (ponto, barra, hífen, etc.).
@@ -813,7 +838,16 @@ export type Emit = {
      * IE do Substituto Tributário da UF de destino da mercadoria, quando houver a retenção do ICMS ST para a UF de destino.
      */
     IEST?: string;
-    [key: string]: string | number | EnderEmit | undefined;
+    [key: string]: string | number | EnderEmit | gIdentificacaoAdicional | gContranotaPR | undefined;
+    /**
+     * @param {gIdentificacaoAdicional} gIdentificacaoAdicional - Identificação adicional do emitente - [C23] (NT 2025.002 v1.60)
+     * Informar o CPF quando o emitente é CNPJ, ou o CNPJ quando o emitente é CPF. A lib posiciona o grupo na ordem do leiaute.
+     */
+    gIdentificacaoAdicional?: gIdentificacaoAdicional;
+    /**
+     * @param {gContranotaPR} gContranotaPR - Contranota de produtor rural - [C26] (NT 2025.002 v1.60)
+     */
+    gContranotaPR?: gContranotaPR;
 }
 /** [EnderEmit] - Endereço do emitente */
 export type EnderEmit = {
@@ -996,6 +1030,14 @@ export type Dest = {
      * Campo pode ser utilizado para informar o e-mail de recepção da NF-e indicada pelo destinatário (v2.0)
      */
     email?: string;
+    /**
+     * @param {string} cCIBObra - Código CIB-Obras / CNO (12 posições) - [E20] (NT 2025.002 v1.60)
+     */
+    cCIBObra?: string;
+    /**
+     * @param {gIdentificacaoAdicional} gIdentificacaoAdicional - Identificação adicional do destinatário - [E21] (NT 2025.002 v1.60)
+     */
+    gIdentificacaoAdicional?: gIdentificacaoAdicional;
 }
 /** [EnderDest] - Endereço do destinatário */
 export type EnderDest = {
@@ -1263,9 +1305,14 @@ export type DetProd = {
     vItem?: number;
     /**
      * @param {DFeReferenciado} DFeReferenciado -Documento Fiscal Eletrônico Referenciado	
-     * NT 2024.002.v1.10
+     * NT 2024.002.v1.10. Até 99 ocorrências na NT 2025.002 v1.60; mais de uma somente com tpNFDebito=07 (perda em estoque).
      */
-    DFeReferenciado?: DFeReferenciado;
+    DFeReferenciado?: DFeReferenciado | DFeReferenciado[];
+    /**
+     * @param {gPagAntecipadoItem} gPagAntecipado - Grupo de notas de antecipação de pagamento no item - [VD01] (NT 2025.002 v1.60)
+     * Substitui o grupo `ide.gPagAntecipado` (BC).
+     */
+    gPagAntecipado?: gPagAntecipadoItem;
 }
 
 /**
@@ -1377,6 +1424,11 @@ export type Prod = {
      */
     EXTIPI?: string;
     /**
+     * @param {string} nDPI - Número do Demonstrativo de Produto Internado (ZFM) - [I07] (NT 2025.002 v1.60)
+     * Formato AAAANNNNNNNNNND (15 posições, iniciando em 20). No XML vem depois de EXTIPI e antes de CFOP; a lib reposiciona o campo.
+     */
+    nDPI?: string;
+    /**
      * @param {number} CFOP - Código Fiscal de Operações e Prestações
      * Utilizar Tabela de CFOP.
      */
@@ -1462,14 +1514,29 @@ export type Prod = {
     /**
      * @param {number} indBemMovelUsado - Indicador de fornecimento de bem móvel usado - [I17c]
         Somente para fornecimentos de bem móvel usado adquirido de pessoa física que não seja contribuinte ou que seja inscrita como MEI.
-        1 - Bem Móvel Usado
+        1 - Bem Móvel Usado;
+        2 - Venda de Bens de Capital Usados (NT 2025.002 v1.60);
+        3 - Revenda de Bens de Capital (NT 2025.002 v1.60)
      */
     indBemMovelUsado?: number;
     /**
+<<<<<<< HEAD
      * @param {string} cAtivSN - Código de atividade do Simples Nacional - [I17d] (NT 2026.005)
      * 01, 02, 03, 04 ou 90. Somente para emitente optante do Simples Nacional ou com opção pendente.
      */
     cAtivSN?: string;
+=======
+     * @param {'01' | '02' | '03' | '04' | '90'} cAtivSN - Código de atividade do Simples Nacional - [I17d] (NT 2026.005)
+     * 01=Revenda de mercadorias, venda de mercadorias industrializadas pelo contribuinte - Anexo I;
+     * 02=Operações com os demais bens materiais, sem incidência de ICMS - Anexo I;
+     * 03=Venda de mercadorias industrializadas pelo contribuinte, com industrialização incentivada na Zona Franca de Manaus - Anexo II;
+     * 04=Operações com os demais bens materiais, com industrialização incentivada na Zona Franca de Manaus, sem incidência de ICMS - Anexo II;
+     * 90=Operações não Tributáveis.
+     * Informar em cada item quando o emitente for optante do Simples Nacional (CRT=1 ou 2) ou estiver com opção pendente (CRT=3 e tpRegimeIBSCBS=2, 3 ou 4).
+     * No XML vem depois de indTot/indBemMovelUsado e antes de DI; a lib reposiciona o campo se ele estiver em outra posição do objeto.
+     */
+    cAtivSN?: '01' | '02' | '03' | '04' | '90';
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
     /**
      * @param {number} tpCredPresIBSZFM - Classificação para subapuração do IBS na ZFM - [I05k]
         Classificação conforme percentuais definidos no art. 450, § 1º, da LC 214/25 para o cálculo do crédito presumido:
@@ -1492,6 +1559,11 @@ export type Prod = {
      * @param {InfProdEmb} infProdEmb -Informações da Embalagem do Produto (NT 2021.002)
      */
     infProdEmb?: InfProdEmb;
+    /**
+     * @param {identProd} identProd - Identificação do produto - [LC01] (NT 2025.002 v1.60)
+     * Alternativo aos grupos veicProd, med, arma, comb e nRECOPI. No XML vem por último dentro de `prod`.
+     */
+    identProd?: identProd;
 }
 
 /**
@@ -1855,7 +1927,12 @@ export type IBSCBS = {
      */
     gAjusteCompet?: gAjusteCompet;
     /**
+<<<<<<< HEAD
      * @param {gTribSN} gTribSN - Composição do IBS e da CBS para o Simples Nacional - [UB115a] (NT 2026.005)
+=======
+     * @param {gTribSN} gTribSN - Composição do valor do IBS e da CBS para o Simples Nacional - [UB115a] (NT 2026.005)
+     * Pode acompanhar o gIBSCBS. No XML vem antes de gEstornoCred; a lib reposiciona o grupo se ele estiver em outra posição do objeto.
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
      */
     gTribSN?: gTribSN;
     /**
@@ -1876,6 +1953,11 @@ export type gIBSCBS = {
      * @param {string} vBC - Base de cálculo do IBS e CBS - [UB16]
      */
     vBC: string;
+    /**
+     * @param {gRedBC} gRedBC - Grupo de Redução da Base de Cálculo - [UB16a] (NT 2025.002 v1.60)
+     * Arts. 406 e 407 da LC 214/25. Somente com indBemMovelUsado=2 ou 3.
+     */
+    gRedBC?: gRedBC;
     /**
      * @param {gIBSUF} gIBSUF - Grupo de Informações do IBS para a UF - [UB17]
      */
@@ -1939,6 +2021,10 @@ export type gIBSCBSMono = {
  * Transferências de Crédito - [UB106]
  */
 export type gTransfCred = {
+    /**
+     * @param {string} competApur - Competência de apuração (AAAA-MM) - [UB106a] (NT 2025.002 v1.60)
+     */
+    competApur: string;
     /**
      * @param {number | string} vIBS - Valor do IBS a ser transferido - [UB107]
      */
@@ -2091,6 +2177,11 @@ export type gCBS = {
      * NT 2025.002 v1.33 (UB56-10): alíquota zero é permitida somente quando emitente e destinatário estão na mesma área incentivada (ZFM ou ALC) e o NCM não é de produtos restritos (armas, fumo, bebidas alcoólicas, automóveis, perfumaria).
      */
     pCBS: string;
+    /**
+     * @param {1} indTransicao408 - Fornecimento enquadrado no Art. 408 da LC 214/25 - [UB56a] (NT 2025.002 v1.60)
+     * Permite pCBS zero.
+     */
+    indTransicao408?: 1;
     /**
      * @param {gDif} gDif - Grupo de Informações do Diferimento - [UB59]
      */
@@ -2345,6 +2436,60 @@ export type gAjusteCompet = {
 };
 
 /**
+ * [gTribSN]
+ * Grupo de informações da composição do valor do IBS e da CBS para o Simples Nacional - [UB115a] (NT 2026.005)
+ * Preenchimento conforme o regime do emitente (item 2.3 da NT):
+ * - CRT=1 sem regime regular, ou CRT=3 com tpRegimeIBSCBS=2: informar gIBSSN e gCBSSN;
+ * - CRT=2 sem regime regular, ou CRT=3 com tpRegimeIBSCBS=3: informar somente gCBSSN;
+ * - tpRegimeIBSCBS=1 ou 4 (regime regular do IBS/CBS): não informar.
+ * Não informar com CST 620 (tributação monofásica de combustíveis), que usa o gIBSCBSMono.
+ * O MEI (CRT=4) não informa o grupo IBSCBS.
+ */
+export type gTribSN = {
+    /**
+     * @param {gIBSSN} gIBSSN - Composição do valor do IBS para o Simples Nacional - [UB115b]
+     */
+    gIBSSN?: gIBSSN;
+    /**
+     * @param {gCBSSN} gCBSSN - Composição do valor da CBS para o Simples Nacional - [UB115e]
+     * Obrigatório sempre que o gTribSN for informado.
+     */
+    gCBSSN: gCBSSN;
+};
+
+/**
+ * [gIBSSN]
+ * Grupo de informações da composição do valor do IBS para o Simples Nacional - [UB115b] (NT 2026.005)
+ */
+export type gIBSSN = {
+    /**
+     * @param {number | string} pIBSSN - Alíquota efetiva do IBS para os optantes do Simples Nacional - [UB115c]
+     * Formato 3v2-4. Em 2027 e 2028, na compra governamental com tpEnteGov="1-União", informar zero.
+     */
+    pIBSSN: number | string;
+    /**
+     * @param {number | string} vIBSSN - Valor do IBS para os optantes do Simples Nacional - [UB115d]
+     */
+    vIBSSN: number | string;
+};
+
+/**
+ * [gCBSSN]
+ * Grupo de informações da composição do valor da CBS para o Simples Nacional - [UB115e] (NT 2026.005)
+ */
+export type gCBSSN = {
+    /**
+     * @param {number | string} pCBSSN - Alíquota efetiva da CBS para os optantes do Simples Nacional - [UB115f]
+     * Formato 3v2-4. Em 2027 e 2028, na compra governamental com tpEnteGov="1-União", informar a soma das alíquotas efetivas de IBS e CBS.
+     */
+    pCBSSN: number | string;
+    /**
+     * @param {number | string} vCBSSN - Valor da CBS para os optantes do Simples Nacional - [UB115g]
+     */
+    vCBSSN: number | string;
+};
+
+/**
  * [gEstornoCred] 
  * Estorno de Crédito - [UB116]
  * Observação: a obrigatoriedade ou vedação do preenchimento deste grupo está condicionada ao indicador "ind_gEstornoCred" da tabela de cClassTrib do IBS e da CBS.
@@ -2358,6 +2503,11 @@ export type gEstornoCred = {
      * @param {number | string} vCBSEstCred - Valor da CBS a ser estornada - [UB118]
      */
     vCBSEstCred: number | string;
+    /**
+     * @param {string} dPerda - Data da perda, perecimento, roubo ou furto (AAAA-MM-DD) - [UB118a] (NT 2025.002 v1.60)
+     * Exigido quando tpNFDebito=07.
+     */
+    dPerda?: string;
 };
 
 /**
@@ -2376,6 +2526,11 @@ export type gCredPresOper = {
      * Utilizar tabela cCredPres (Anexo IV).
      */
     cCredPres: number | string;
+    /**
+     * @param {string} xDecPag - Declaração de pagamento ao fornecedor - [UB122a] (NT 2025.002 v1.60)
+     * Texto literal definido pela NT.
+     */
+    xDecPag?: string;
     /**
      * @param {gIBSCredPres} gIBSCredPres - Grupo de Informações do Crédito Presumido referente ao IBS - [UB123]
      */
@@ -4996,6 +5151,11 @@ export type Total = {
      * O IBS e a CBS são “por fora”, por isso seus valores devem ser adicionados ao valor total da NF.
      */
     IBSCBSTot?: IBSCBSTot;
+    /**
+     * @param {number | string} vNFTot - Valor total da NF-e considerando os impostos por fora IBS, CBS e IS - [W60]
+     * Vem depois do IBSCBSTot.
+     */
+    vNFTot?: number | string;
 }
 
 export type ICMSTot = {
@@ -5264,11 +5424,21 @@ export type IBSCBSTot = {
      */
     gEstornoCred?: gEstornoCred_Totais;
     /**
+<<<<<<< HEAD
      * @param {gTribSN_Totais} gTribSN - Totais do IBS e da CBS do Simples Nacional - [W59h] (NT 2026.005)
      */
     gTribSN?: gTribSN_Totais;
     /**
      * @param {number | string} vNFTot - Valor total da NF-e com IBS/CBS/IS - [W60]
+=======
+     * @param {gTribSN_Totais} gTribSN - Totais da composição do valor do IBS e da CBS para o Simples Nacional - [W59h] (NT 2026.005)
+     * Último grupo do IBSCBSTot; a lib reposiciona o grupo se ele estiver em outra posição do objeto.
+     */
+    gTribSN?: gTribSN_Totais;
+    /**
+     * @deprecated No leiaute, o vNFTot [W60] fica em `total`, depois do IBSCBSTot, e não dentro dele.
+     * Informado aqui, gera XML rejeitado pelo schema. Use `Total.vNFTot`.
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
      */
     vNFTot?: number | string;
 };
@@ -5403,6 +5573,23 @@ export type gEstornoCred_Totais = {
      * @param {number | string} vCBSEstCred - Valor total da CBS estornada - [W59g]
      */
     vCBSEstCred: number | string;
+};
+
+/**
+ * Grupo de totais da composição do valor do IBS e da CBS para o Simples Nacional - [W59h] (NT 2026.005)
+ * Obrigatório quando algum item tiver o gTribSN (rejeição 1275) e proibido quando nenhum item tiver (rejeição 1276).
+ */
+export type gTribSN_Totais = {
+    /**
+     * @param {number | string} vIBSSN - Valor total do IBS para os optantes do Simples Nacional - [W59i]
+     * Soma dos vIBSSN dos itens (rejeição 1277).
+     */
+    vIBSSN: number | string;
+    /**
+     * @param {number | string} vCBSSN - Valor total da CBS para os optantes do Simples Nacional - [W59j]
+     * Soma dos vCBSSN dos itens (rejeição 1284).
+     */
+    vCBSSN: number | string;
 };
 
 
@@ -5749,6 +5936,51 @@ export type InfIntermed = {
      */
     idCadIntTran: string;
 }
+
+/**
+ * [gPgtoVinc]
+ * Informações da Vinculação com a Transação de Pagamento do DF-e (split payment) - [YC01] (NT 2026.006)
+ * Não substitui os grupos pag (YA) e infIntermed (YB). Em 2026 o preenchimento não é exigido em produção.
+ */
+export type gPgtoVinc = {
+    /**
+     * @param {gPgto | gPgto[]} gPgto - Dados de cada pagamento previsto para o DF-e (1 a 99 ocorrências) - [YC02]
+     * O schema rejeita nPag ou idTransacao repetidos (rejeição 215).
+     */
+    gPgto: gPgto | gPgto[];
+};
+
+/**
+ * [gPgto]
+ * Dados de um pagamento previsto para o DF-e - [YC02] (NT 2026.006)
+ * nPag e idTransacao são atributos de gPgto no XML: informe-os como campos comuns que a lib os grava como atributos.
+ */
+export type gPgto = {
+    /**
+     * @param {number | string} nPag - Numerador único da ocorrência de pagamento, de 1 a 990 - [YC03]
+     */
+    nPag: number | string;
+    /**
+     * @param {string} idTransacao - Identificador da transação financeira, conforme a transação de pagamento (2 a 35 caracteres) - [YC04]
+     */
+    idTransacao: string;
+    /**
+     * @param {string} tpMeioPgto - Código do meio de pagamento, com 2 dígitos - [YC05]
+     * Tabela Nacional de Códigos de Meios de Pagamento (Informe Técnico 2026.001 dos DF-e):
+     * 15=Boleto; 17=Pix QRCode; 18=TED; 20=Pix chave ou QRCode estático; 23=Pix automático; 24=TEF/booktransfer.
+     * Código fora da tabela gera a rejeição 1273.
+     */
+    tpMeioPgto: string;
+    /**
+     * @param {string} CNPJReceb - CNPJ completo do recebedor do pagamento (fornecedor, plataforma ou outra entidade que receba o pagamento do adquirente) - [YC06]
+     * Pode ser diferente do CNPJ do emitente. CNPJ inválido gera a rejeição 1274.
+     */
+    CNPJReceb: string;
+    /**
+     * @param {string} CNPJBasePSP - CNPJ base (8 posições) da instituição financeira ou de pagamento usada pelo recebedor - [YC07]
+     */
+    CNPJBasePSP: string;
+};
 
 /**
  * [infAdic] 
@@ -6115,6 +6347,7 @@ export type NFeGerarXmlResponse = {
         xmlAssinado: string;
     }[];
 }
+<<<<<<< HEAD
 /** [gTribSN] - Composição do IBS e da CBS para o Simples Nacional (NT 2026.005, UB115a). */
 export type gTribSN = {
     /** [UB115b] Ausente quando o emitente tem excesso de sublimite (só a CBS vai no DAS). */
@@ -6127,4 +6360,45 @@ export type gTribSN = {
 export type gTribSN_Totais = {
     vIBSSN: number | string;
     vCBSSN: number | string;
+=======
+
+/** [gIdentificacaoAdicional] - Identificação adicional do emitente/destinatário (C23 / E21, NT 2025.002 v1.60). Informar um dos dois. */
+export type gIdentificacaoAdicional =
+    | { CPFAdicional: string; CNPJAdicional?: never }
+    | { CNPJAdicional: string; CPFAdicional?: never };
+
+/** [gContranotaPR] - Contranota de produtor rural (C26, NT 2025.002 v1.60) */
+export type gContranotaPR = {
+    /** @param {1 | 2 | 3 | 4 | 5} cIndOpCN - Tipo de operação da contranota - [C27] */
+    cIndOpCN: 1 | 2 | 3 | 4 | 5;
+};
+
+/** [gPagAntecipado] no item (VD01, NT 2025.002 v1.60) */
+export type gPagAntecipadoItem = {
+    /** @param {gRefNFeAntecipado | gRefNFeAntecipado[]} gRefNFe - Referências das NF-e de antecipação (1 a 99) - [VD02] */
+    gRefNFe: gRefNFeAntecipado | gRefNFeAntecipado[];
+};
+
+export type gRefNFeAntecipado = {
+    /** @param {string} refNFe - Chave de acesso da NF-e (modelo 55) de antecipação de pagamento - [VD03] */
+    refNFe: string;
+};
+
+/** [identProd] - Identificação do produto (LC01, NT 2025.002 v1.60) */
+export type identProd = {
+    /** @param {string} tpIdentProd - 01=RENAVAM, 02, 03, 04, 05, 90, 91 ou 99=Sem controle de identificação - [LC02] */
+    tpIdentProd?: '01' | '02' | '03' | '04' | '05' | '90' | '91' | '99';
+    /** @param {string} cIdentProd - Código de identificação do produto (2 a 50 posições) - [LC03] */
+    cIdentProd?: string;
+    /** @param {0 | 1} indAutomotor - Identificador de veículo automotor */
+    indAutomotor?: 0 | 1;
+};
+
+/** [gRedBC] - Redução da base de cálculo do IBS e da CBS (UB16a, NT 2025.002 v1.60) */
+export type gRedBC = {
+    /** @param {number | string} vRedBCIBS - Valor da redução da BC do IBS - [UB16b] */
+    vRedBCIBS?: number | string;
+    /** @param {number | string} vRedBCCBS - Valor da redução da BC da CBS - [UB16c] */
+    vRedBCCBS?: number | string;
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
 };

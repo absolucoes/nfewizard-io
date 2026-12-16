@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "./dist",
+<<<<<<< HEAD
     "rootDir": ".",
     "composite": true,
     "declaration": true,
@@ -15,8 +16,19 @@
   },
   "include": ["src/**/*", "src/**/*.json"],
   "exclude": ["src/**/*.test.ts"],
+=======
+    "composite": true,
+    "declaration": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*"],
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
   "references": [
     { "path": "../types" },
     { "path": "../shared" }
   ]
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> a3e0b1caf241aa7ac84ec7224a36e105daf4df3e
