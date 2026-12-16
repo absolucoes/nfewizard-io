@@ -44,4 +44,50 @@ describe('eventos MDF-e 3.00b', () => {
     const xml = montarXmlEventoMdfe({ ...base, tpEvento: '110114', xNome: 'Motorista Teste', cpf: '12345678909' });
     await validarEvento(xml, 'evIncCondutorMDFe', 'evIncCondutorMDFe_v3.00.xsd');
   });
+
+  const pagamento = {
+    xNome: 'Contratante Teste',
+    CNPJ: '12345678000195',
+    Comp: [{ tpComp: '04' as const, vComp: '1500.00' }, { tpComp: '01' as const, vComp: '120.00', xComp: 'Pedagio' }],
+    vContrato: '1620.00',
+    indPag: '1' as const,
+    vAdiant: '500.00',
+    infPrazo: [{ nParcela: '001', dVenc: '2026-12-30', vParcela: '1120.00' }],
+    tpAntecip: '0' as const,
+    infBanc: { codBanco: '001', codAgencia: '1234' }
+  };
+
+  it('gera XML do evento de inclusão de DF-e (110115) válido pelo XSD', async () => {
+    const xml = montarXmlEventoMdfe({
+      ...base, tpEvento: '110115', nProt: '935260000000001', cMunCarrega: '5208707', xMunCarrega: 'Goiania',
+      infDoc: [{ cMunDescarga: '3550308', xMunDescarga: 'Sao Paulo', chNFe: '35261012345678000195550010000000011000000001' }]
+    });
+    expect(xml).toContain('<tpEvento>110115</tpEvento>');
+    await validarEvento(xml, 'evIncDFeMDFe', 'evInclusaoDFeMDFe_v3.00.xsd');
+  });
+
+  it('gera XML do pagamento da operação de transporte (110116) com o infPag na ordem do XSD', async () => {
+    const xml = montarXmlEventoMdfe({
+      ...base, tpEvento: '110116', nSeqEvento: 1, nProt: '935260000000001',
+      infViagens: { qtdViagens: '00001', nroViagem: '00001' }, infPag: [pagamento]
+    });
+    await validarEvento(xml, 'evPagtoOperMDFe', 'evPagtoOperMDFe_v3.00.xsd');
+  });
+
+  it('gera XML da alteração do pagamento do serviço (110118) com PIX', async () => {
+    const xml = montarXmlEventoMdfe({
+      ...base, tpEvento: '110118', nProt: '935260000000001',
+      infPag: [{ ...pagamento, indPag: '0', vAdiant: undefined, infPrazo: undefined, tpAntecip: undefined, infBanc: { PIX: 'frete@teste.com.br' } }]
+    });
+    await validarEvento(xml, 'evAlteracaoPagtoServMDFe', 'evAlteracaoPagtoServMDFe_v3.00.xsd');
+  });
+
+  it('recusa pagamento sem documento do responsável, sem componente ou sem onde receber', () => {
+    const sem = (p: Partial<typeof pagamento>) => () =>
+      montarXmlEventoMdfe({ ...base, tpEvento: '110118', nProt: '935260000000001', infPag: [{ ...pagamento, ...p }] });
+    expect(sem({ CNPJ: undefined })).toThrow('MDFE_EVENTO_PAGAMENTO_DOCUMENTO');
+    expect(sem({ Comp: [] })).toThrow('MDFE_EVENTO_PAGAMENTO_SEM_COMPONENTE');
+    expect(sem({ infBanc: {} })).toThrow('MDFE_EVENTO_PAGAMENTO_SEM_BANCO');
+    expect(() => montarXmlEventoMdfe({ ...base, tpEvento: '110115', nProt: '1', infDoc: [] })).toThrow('MDFE_EVENTO_INCLUSAO_SEM_DOCUMENTO');
+  });
 });
