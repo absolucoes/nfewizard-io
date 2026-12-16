@@ -1,6 +1,6 @@
 # NFeWizard-io 🪄
 
-## 🛠️ Lib atualizada com NT 2025.002 v.1.35 - Reforma Tributária
+## 🛠️ Lib atualizada com NT 2025.002 v.1.60 - Reforma Tributária
 
 ---
 
@@ -223,6 +223,43 @@ build:
 
 ## ✨ Novidades recentes (pós 1.0.0)
 
+### NT 2026.005 — Simples Nacional na Reforma Tributária (NF-e e NFC-e)
+
+`NFE_Autorizacao`, `NFCE_Autorizacao` e `NFE_GerarXml` aceitam os campos da NT 2026.005 v1.00, validados pelo Pacote de Liberação 010h:
+
+| Campo | Onde | Quando informar |
+|---|---|---|
+| `tpRegimeIBSCBS` (C21a) | `emit` | `1`: optante do Simples (CRT 1 ou 2) no regime regular do IBS/CBS. `2`, `3` ou `4`: CRT 3 com opção pelo Simples pendente |
+| `cAtivSN` (I17d) | `det[].prod` | Em todos os itens de optantes do Simples (CRT 1 ou 2) e de CRT 3 com `tpRegimeIBSCBS` 2, 3 ou 4 |
+| `gTribSN` (UB115a) | `det[].imposto.IBSCBS` | Só fora do regime regular. CRT 1, ou `tpRegimeIBSCBS` 2: `gIBSSN` e `gCBSSN`. CRT 2, ou `tpRegimeIBSCBS` 3: só `gCBSSN`. Não informar com CST 620 (monofásico) |
+| `gTribSN` (W59h) | `total.IBSCBSTot` | Sempre que algum item tiver `gTribSN`, com a soma dos `vIBSSN` e `vCBSSN` dos itens |
+
+```typescript
+emit: { /* ... */ IE: '9012345678', CRT: 1 },
+det: [{
+    prod: { /* ... */ indTot: 1, cAtivSN: '01' },
+    imposto: {
+        /* ICMS, PIS, COFINS ... */
+        IBSCBS: {
+            CST: '000',
+            cClassTrib: '000001',
+            gTribSN: {
+                gIBSSN: { pIBSSN: '2.0000', vIBSSN: '2.00' },
+                gCBSSN: { pCBSSN: '5.0000', vCBSSN: '5.00' },
+            },
+        },
+    },
+}],
+total: {
+    ICMSTot: { /* ... */ },
+    IBSCBSTot: { vBCIBSCBS: '100.00', gTribSN: { vIBSSN: '2.00', vCBSSN: '5.00' } },
+},
+```
+
+> O XML é gerado na ordem das chaves do objeto, mas a lib move esses quatro campos para a posição do leiaute. Dá para acrescentá-los no fim de um objeto que já existe.
+
+O evento **412140 – Tributação do Simples Nacional** é gerado pelo fisco e chega pela consulta por chave e pela Distribuição DF-e (arquivo `{chave}-event-412140-{nsu}`). O tipo `DetEventoTributacaoSimplesNacional` descreve o `detEvento` desse retorno.
+
 ### NFE_ConsultaCadastro — Consulta Cadastro de Contribuintes (CNPJ/CPF/IE)
 
 Consulta os dados cadastrais de um contribuinte (razão social, situação cadastral, IE, endereço, indicadores de credenciamento em NF-e/CT-e, etc.) diretamente no webservice `CadConsultaCadastro4` da SEFAZ, informando CNPJ, CPF ou Inscrição Estadual:
@@ -351,6 +388,105 @@ try {
     // err.tableRows — linhas para console.table
 }
 ```
+
+### NT 2025.002-RTC — Atualização da Data de Previsão de Entrega (evento 112150)
+
+`NFE_AtualizacaoDataPrevisaoEntrega` registra o evento **112150** para a NF-e modelo 55: o emitente atualiza a data de previsão de entrega (`ide/dPrevEntrega`, B10a) depois da autorização, e o débito sai do mês previsto inicialmente na apuração assistida do IBS/CBS. Use quando a entrega continua prevista e só a data muda; se o fornecimento não será realizado, o evento é outro (112140).
+
+**Roteamento:** o 112150 é autorizado exclusivamente na **SVRS**, não na SEFAZ da UF da nota. A lib envia o evento ao Registro de Eventos da SVRS (homologação e produção) sozinha, inclusive quando ele vai junto com eventos da UF no mesmo `NFE_RecepcaoEvento`.
+
+```typescript
+await nfeWizard.NFE_AtualizacaoDataPrevisaoEntrega({
+    idLote: 1,
+    evento: [{
+        cOrgao: 41, tpAmb: 2, CNPJ: '12345678000195', chNFe: '41261112345678000195550010000034041833418270',
+        dhEvento: '2026-12-03T10:00:00-03:00', tpEvento: '112150', nSeqEvento: 1, verEvento: '1.00',
+        detEvento: {
+            descEvento: 'Atualização da Data de Previsão de Entrega', cOrgaoAutor: 41, tpAutor: 1,
+            verAplic: '1.0.0', dPrevEntrega: '2026-12-20',
+        },
+    }],
+});
+```
+
+- `dPrevEntrega` no formato `AAAA-MM-DD`; `tpAutor` é sempre `1` (emitente).
+- O `e112150_v1.00.xsd` é o oficial do Pacote de Liberação 010i v1.02.
+- Na emissão, `ide.dPrevEntrega` já existe nos tipos. As rejeições B10a-10 a B10a-50 (por exemplo, proibido na NFC-e e com `modFrete` 1, 4 ou 9) são aplicadas pela SEFAZ.
+
+### NT 2025.002-RTC v1.60 — novos campos da NF-e e da NFC-e
+
+Os schemas passam para o Pacote de Liberação 010i v1.02. Os campos novos são tipados em `@nfewizard/types` e a lib os coloca na posição do leiaute.
+
+```ts
+emit: { /* ... */ CRT: 3, gIdentificacaoAdicional: { CPFAdicional: '12345678909' } },
+dest: { /* ... */ cCIBObra: '123456789012' },
+det: [{
+    prod: { /* ... */ nDPI: '202600000000012', indBemMovelUsado: 2 },
+    imposto: { IBSCBS: { CST: '000', cClassTrib: '000001', gIBSCBS: { vBC: '100.00', gRedBC: { vRedBCIBS: '2.00' } /* ... */ } } },
+    DFeReferenciado: [{ chaveAcesso, nItem: 1, indRefPerda: 3 }],   // várias só com tpNFDebito = '07'
+    gPagAntecipado: { gRefNFe: [{ refNFe: chaveAntecipacao }] },   // substitui ide.gPagAntecipado
+}],
+```
+
+- `ide.gPagAntecipado` continua aceito pelo schema, mas está `@deprecated`: a RV BC01-10 o veda em 2027 (homologação 29/03/2027, produção 26/04/2027). A lib não converte um formato no outro, então mova o grupo para o item.
+- `total.IBSCBSTot.vBCIBSCBS` segue obrigatório no schema oficial do PL 010i, embora a NT trate o campo como facultativo (a RV W35-10 foi removida). Informe o valor.
+- Fora desta versão: o DANFE não imprime os campos novos (a NT de impressão ainda não os prevê) e os eventos do PL 010i ficam para a NT específica de eventos.
+
+### NT 2026.006 — Vinculação com a Transação de Pagamento (split payment)
+
+A NT 2026.006 v1.01 cria, na NF-e e na NFC-e, o grupo `gPgtoVinc` (YC) e o evento **110300 – Vinculação Pagamento**, validados pelo Pacote de Liberação 010h. Em 2026 o preenchimento não é exigido em produção: os campos preparam o split payment previsto para 2027.
+
+**Na emissão:** informe `gPgtoVinc` quando a transação de pagamento começar antes da nota, como um boleto ou um QR Code Pix dinâmico gerado antes da emissão. Vale para `NFE_Autorizacao`, `NFCE_Autorizacao` e `NFE_GerarXml`.
+
+```typescript
+pag: { detPag: [{ indPag: 1, tPag: '15', vPag: '100.00' }] },
+gPgtoVinc: {
+    gPgto: [
+        { nPag: 1, idTransacao: 'BOLETO-0001', tpMeioPgto: '15', CNPJReceb: '11222333000181', CNPJBasePSP: '11222333' },
+        { nPag: 2, idTransacao: 'PIX-0002', tpMeioPgto: '17', CNPJReceb: '11222333000181', CNPJBasePSP: '11222333' },
+    ],
+},
+```
+
+- `nPag` e `idTransacao` são atributos do `gPgto` no XML. A lib os grava assim, inclusive quando a nota chega como XML em string.
+- A lib coloca o grupo entre `infIntermed` e `infAdic`, mesmo que ele esteja em outra posição no objeto.
+- `tpMeioPgto` segue o Informe Técnico 2026.001: `15` boleto, `17` Pix QR Code, `18` TED, `20` Pix chave ou QR Code estático, `23` Pix automático e `24` TEF/booktransfer.
+- O grupo não substitui o `pag` (YA) nem o `infIntermed` (YB).
+
+**Depois da autorização:** `NFE_VinculacaoPagamento` envia o evento 110300 à SEFAZ autorizadora. Cada evento leva um único `gPgto`, sem `nPag`; para vincular outra transação, envie outro evento com o próximo `nSeqEvento`.
+
+```typescript
+await nfeWizard.NFE_VinculacaoPagamento({
+    idLote: 1,
+    evento: [{
+        cOrgao: 41, tpAmb: 2, CNPJ: '12345678000195', chNFe: '41261112345678000195550010000034041833418270',
+        dhEvento: '2026-11-17T11:00:00-03:00', tpEvento: '110300', nSeqEvento: 1, verEvento: '1.00',
+        detEvento: {
+            descEvento: 'Vinculação Pagamento', cOrgaoAutor: 41, tpAutor: 1, verAplic: '1.0.0',
+            nProt: '141260000000001',
+            gPgto: { idTransacao: 'PIX-0003', tpMeioPgto: '17', CNPJReceb: '11222333000181', CNPJBasePSP: '11222333' },
+        },
+    }],
+});
+```
+
+O cancelamento usa o evento genérico **110001 – Cancelamento de Evento** (NT 2025.002), com o mesmo `nSeqEvento` e o protocolo do evento cancelado:
+
+```typescript
+await nfeWizard.NFE_CancelamentoEvento({
+    idLote: 2,
+    evento: [{
+        cOrgao: 41, tpAmb: 2, CNPJ: '12345678000195', chNFe: '41261112345678000195550010000034041833418270',
+        dhEvento: '2026-11-17T12:00:00-03:00', tpEvento: '110001', nSeqEvento: 1, verEvento: '1.00',
+        detEvento: {
+            descEvento: 'Cancelamento de Evento', cOrgaoAutor: 41, verAplic: '1.0.0',
+            tpEventoAut: '110300', nProtEvento: '141260000000002',
+        },
+    }],
+});
+```
+
+Na NFC-e, use `NFCE_VinculacaoPagamento` e `NFCE_CancelamentoEvento` do `@nfewizard/nfce`. Os dois eventos também podem ser enviados por `NFE_RecepcaoEvento`.
 
 ---
 

@@ -24,6 +24,8 @@ import PDFDocument from 'pdfkit';
 import { ValidaCPFCNPJ } from '@nfewizard/shared';
 import { getCstOrCsosn } from './utils/getCstOrCsosn';
 import { dataHoraDoXml } from './utils/dataHoraDoXml.js';
+import { MARGENS_PAISAGEM, renderPaisagem } from './NFEDanfePaisagem';
+import { CampoTotalRtc, documentoTemRtc, getIssqn, getItemRtc, getLinhasIcmsOpcionais, getTotaisRtc, TotaisRtc } from './utils/getRtcValues';
 
 // Suporte para módulos ES
 const dirDoModulo = diretorioDoModulo;
@@ -52,8 +54,20 @@ class NFeGerarDanfe {
     infAdic: InfAdic | undefined;
     cobr: Cobr | undefined;
     faturaOffset: number;
-    // Correção do Vanir (NT 2026.010): altura do quadro TOTAL DO IBS / CBS / IS, que empurra transporte e produtos.
-    ibsCbsOffset: number;
+    /** Espaço extra da linha "Código do Regime Tributário" no quadro do emitente (NT 2026.010 §4.2) */
+    crtOffset: number;
+    /** Espaço extra do bloco "Total do IBS / CBS / IS" (NT 2026.010 §4.1) */
+    rtcTotOffset: number;
+    /** Espaço extra das linhas facultativas do ICMS e do quadro do ISSQN */
+    opcionaisOffset = 0;
+    totaisRtc: TotaisRtc | null;
+    /** Linhas facultativas do Total do ICMS/IPI (FCP, DIFAL, monofásico) e quadro do ISSQN, só no leiaute RTC */
+    linhasIcmsOpcionais: CampoTotalRtc[][] = [];
+    issqn: CampoTotalRtc[] | null = null;
+    /** Usa o leiaute de itens da NT 2026.010 quando o XML traz IBS/CBS/IS */
+    usarLeiauteRtc: boolean;
+    /** tpImp=2 com dados da Reforma Tributária: leiaute paisagem da NT 2026.010 */
+    paisagem = false;
     exibirMarcaDaguaDanfe?: boolean;
     doc: InstanceType<typeof PDFDocument>;
     barcodeBuffer: Buffer | null = null;
@@ -89,22 +103,29 @@ class NFeGerarDanfe {
         } else {
             this.faturaOffset = 0;
         }
-        // Correção do Vanir (NT 2026.010): o quadro só existe quando o XML traz os totais da Reforma.
-        // Uma linha (CBS, IBS UF, IBS município, IS) e uma segunda com a monofasia quando há gMono.
-        const linhasDoQuadro = this.linhasDoTotalIbsCbs();
-        this.ibsCbsOffset = linhasDoQuadro > 0 ? 14 + 23 * linhasDoQuadro : 0;
+        this.crtOffset = emit.CRT !== undefined && emit.CRT !== null && String(emit.CRT) !== '' ? 23 : 0;
+        this.totaisRtc = getTotaisRtc(total);
+        this.rtcTotOffset = this.totaisRtc ? 7 + (this.totaisRtc.monofasicos.length > 0 ? 46 : 23) : 0;
+        this.usarLeiauteRtc = documentoTemRtc(det, total);
+        if (this.usarLeiauteRtc) {
+            this.linhasIcmsOpcionais = getLinhasIcmsOpcionais(total);
+            this.issqn = getIssqn(total, emit);
+            this.opcionaisOffset = this.linhasIcmsOpcionais.length * 23 + (this.issqn ? 30 : 0);
+        }
         if (dest) this.dest = dest;
 
         if (this.protNFe?.infProt.nProt) {
             this.enviada = true;
         }
 
+        this.paisagem = this.usarLeiauteRtc && String(ide.tpImp) === '2';
+
         // Área útil ignorando margem à direita (22.68) e esquerda (5.67) = 566.93
         this.doc = new PDFDocument({
-            margins: { top: 22, right: 22.68, bottom: 12, left: 5.67 },
+            margins: this.paisagem ? MARGENS_PAISAGEM : { top: 22, right: 22.68, bottom: 12, left: 5.67 },
             size: 'a4', // 595.28 * 841.89
             bufferPages: true,
-            layout: 'portrait',
+            layout: this.paisagem ? 'landscape' : 'portrait',
             font: 'Times-Roman',
         });
     }
@@ -156,64 +177,6 @@ class NFeGerarDanfe {
             minimumFractionDigits,
             maximumFractionDigits,
         });
-    }
-
-    /** Totais da Reforma (IBSCBSTot e ISTot) como vêm do XML; ausentes em nota anterior à Reforma. */
-    totaisReforma(): { ibsCbs: any; is: any } {
-        const total = this.total as any;
-        return { ibsCbs: total?.IBSCBSTot, is: total?.ISTot };
-    }
-
-    linhasDoTotalIbsCbs(): number {
-        const { ibsCbs, is } = this.totaisReforma();
-        if (!ibsCbs && !is) return 0;
-        return ibsCbs?.gMono ? 2 : 1;
-    }
-
-    /** Texto do CRT (C21) como a NT 2026.010 mostra: "3 - REGIME NORMAL". */
-    textoDoCrt(): string {
-        const crt = String((this.emit as any)?.CRT ?? '').trim();
-        const nomes: Record<string, string> = {
-            '1': 'SIMPLES NACIONAL',
-            '2': 'SIMPLES NACIONAL - EXCESSO DE SUBLIMITE',
-            '3': 'REGIME NORMAL',
-            '4': 'SIMPLES NACIONAL - MEI',
-        };
-        if (!crt) return '';
-        return nomes[crt] ? `${crt} - ${nomes[crt]}` : crt;
-    }
-
-    /**
-     * Linha de IBS/CBS/IS do item (NT 2026.010, item 4.3): cClassTrib, base, alíquotas e valores de IBS UF,
-     * IBS município e CBS, e base, alíquota e valor do IS. Com redução (gRed) a alíquota impressa é a efetiva
-     * (pAliqEfet). Só imprime o que está no XML; item sem os grupos não ganha a linha.
-     */
-    textoIbsCbsDoItem(item: DetProd): string {
-        const imposto = (item as any)?.imposto ?? {};
-        const ibsCbs = imposto.IBSCBS;
-        const is = imposto.IS;
-        if (!ibsCbs && !is) return '';
-        const partes: string[] = [];
-        const pct = (v: unknown) => `${this.formatDecimal(v as string, 2, 4)}%`;
-        const aliquota = (grupo: any, campo: string) =>
-            grupo?.gRed?.pAliqEfet !== undefined ? grupo.gRed.pAliqEfet : grupo?.[campo];
-        if (ibsCbs) {
-            partes.push(`CST IBS/CBS ${ibsCbs.CST ?? ''}`);
-            partes.push(`cClassTrib ${ibsCbs.cClassTrib ?? ''}`);
-            const g = ibsCbs.gIBSCBS;
-            if (g) {
-                partes.push(`BC IBS/CBS ${this.formatDecimal(g.vBC)}`);
-                if (g.gIBSUF) partes.push(`IBS UF ${pct(aliquota(g.gIBSUF, 'pIBSUF'))} ${this.formatDecimal(g.gIBSUF.vIBSUF)}`);
-                if (g.gIBSMun) partes.push(`IBS MUN. ${pct(aliquota(g.gIBSMun, 'pIBSMun'))} ${this.formatDecimal(g.gIBSMun.vIBSMun)}`);
-                if (g.gCBS) partes.push(`CBS ${pct(aliquota(g.gCBS, 'pCBS'))} ${this.formatDecimal(g.gCBS.vCBS)}`);
-            }
-        }
-        if (is) {
-            if (is.vBCIS !== undefined) partes.push(`BC IS ${this.formatDecimal(is.vBCIS)}`);
-            if (is.pIS !== undefined) partes.push(`IS ${pct(is.pIS)} ${this.formatDecimal(is.vIS)}`);
-            else if (is.vIS !== undefined) partes.push(`IS ${this.formatDecimal(is.vIS)}`);
-        }
-        return partes.join('   ');
     }
 
     _buildGuia() {
@@ -315,15 +278,6 @@ class NFeGerarDanfe {
                 lineGap: 2,
                 continued: true
             }).text(identificationJoined);
-            // Correção do Vanir (NT 2026.010, item 4.2): o CRT do emitente no quadro de identificação.
-            const crt = this.textoDoCrt();
-            if (crt) {
-                this.doc.fontSize(5).font('Times-Roman').text(`CÓDIGO DO REGIME TRIBUTÁRIO: ${crt}`, 10, topIdentificacao_1 + 90, {
-                    characterSpacing: 0.3,
-                    width: 185,
-                    lineBreak: false,
-                });
-            }
         }
 
         /** IDENTIFICACAO NFe */
@@ -463,17 +417,45 @@ class NFeGerarDanfe {
             });
         }
 
+        /** CÓDIGO DO REGIME TRIBUTÁRIO (NT 2026.010 §4.2) — somente na primeira página */
+        const _buildRegimeTributario = () => {
+            if (pos === 0 || this.crtOffset === 0) return;
+            const crtDesc: Record<string, string> = {
+                '1': '1 - SIMPLES NACIONAL',
+                '2': '2 - SIMPLES NACIONAL - EXCESSO DE SUBLIMITE DE RECEITA BRUTA',
+                '3': '3 - REGIME NORMAL',
+                '4': '4 - MEI',
+            };
+            const crt = String(this.emit.CRT);
+            this.doc.rect(left, topIdentificacao_1 + 144, 283.46, 23).stroke();
+            this.doc.fontSize(5).font('Times-Roman').text('CÓDIGO DO REGIME TRIBUTÁRIO', left + 4, topIdentificacao_1 + 148, {
+                characterSpacing: 0.5,
+            });
+            this.doc.fontSize(8).text(crtDesc[crt] || crt, left + 5, topIdentificacao_1 + 158, {
+                characterSpacing: 1,
+                width: 276,
+                lineBreak: false,
+                ellipsis: true,
+            });
+            // Área reservada, sem conteúdo até que NT futura publique a tag/ID de origem da informação
+            this.doc.rect(left + 283.46, topIdentificacao_1 + 144, 283.47, 23).stroke();
+            this.doc.fontSize(5).text('TIPO DE REGIME DE APURAÇÃO DO IBS E DA CBS', left + 287.46, topIdentificacao_1 + 148, {
+                characterSpacing: 0.5,
+            });
+        }
+
         _buildIdentificacaoEmit();
         _buildIdentificacaoDanfe();
         _buildIdentificacaoNFe();
         _buildIdentificacaoPessoa();
+        _buildRegimeTributario();
     }
 
     _buildDestinatario() {
         const { top, left } = this.doc.page.margins;
         const docDest = this.documento.mascaraCnpjCpf(this.dest?.CNPJCPF || this.dest?.CNPJ || this.dest?.CPF || '')
         this.setLineStyle(0.75, '#1c1c1c');
-        const topDestinatario = top + 90;
+        const topDestinatario = top + 90 + this.crtOffset;
 
         const _buildDestPessoa = () => {
             this.doc.rect(left, topDestinatario + 120, 398, 23).stroke();
@@ -637,7 +619,7 @@ class NFeGerarDanfe {
         const perRow = 7;
         const usableWidth = 566.93;
         const bandH = 23;
-        const topFatura = top + 283;
+        const topFatura = top + 283 + this.crtOffset;
         const formatVenc = (d?: string) => {
             if (!d)
                 return '';
@@ -681,7 +663,7 @@ class NFeGerarDanfe {
     _builCalculoImposto() {
         const { top, left } = this.doc.page.margins;
         this.setLineStyle(0.75, '#1c1c1c');
-        const topDestinatario = top + 173 + this.faturaOffset;
+        const topDestinatario = top + 173 + this.faturaOffset + this.crtOffset;
 
         const _buildCalcImposto = () => {
             /** LINHA 1 */
@@ -805,51 +787,82 @@ class NFeGerarDanfe {
         });
         _buildCalcImposto();
 
-    }
-
-    /**
-     * Correção do Vanir (NT 2026.010, item 4.1): quadro TOTAL DO IBS / CBS / IS logo depois do CÁLCULO DO IMPOSTO,
-     * com vCBS, vIBSUF, vIBSMun e vIS; a monofasia (vIBSMono, vCBSMono e as retenções) só quando há gMono.
-     */
-    _buildTotalIbsCbs() {
-        const linhas = this.linhasDoTotalIbsCbs();
-        if (linhas === 0) return;
-        const { top, left } = this.doc.page.margins;
-        this.setLineStyle(0.75, '#1c1c1c');
-        const base = top + 173 + this.faturaOffset + 174;
-        const { ibsCbs, is } = this.totaisReforma();
-        const largura = 566.93 / 4;
-        const celula = (indice: number, y: number, rotulo: string, valor: unknown) => {
-            const x = left + indice * largura;
-            this.doc.rect(x, y, largura, 23).stroke();
-            this.doc.fontSize(5).font('Times-Roman').text(rotulo, x + 4, y + 5, { characterSpacing: 0.5 });
-            if (valor !== undefined && valor !== null && valor !== '') {
-                this.doc.fontSize(8).text(this.formatDecimal(valor as string), x - 8, y + 15, {
+        /** Linhas facultativas do Total do ICMS/IPI (NT 2026.010 §4.4): FCP, DIFAL e ICMS monofásico */
+        const drawLinha = (campos: CampoTotalRtc[], y: number) => {
+            const cellW = 566.93 / 4;
+            campos.forEach((campo, j) => {
+                const x = left + j * cellW;
+                this.doc.rect(x, y, cellW, 23).stroke();
+                this.doc.fontSize(campo.rotulo.length > 28 ? 4.2 : 5).font('Times-Roman').text(campo.rotulo, x + 4, y + 5, {
+                    characterSpacing: 0.3,
+                    width: cellW - 6,
+                    lineBreak: false,
+                });
+                const texto = campo.valor === undefined || campo.valor === null || campo.valor === '' ? '' : this.formatDecimal(campo.valor);
+                this.doc.fontSize(8).text(texto, x, y + 13, {
                     characterSpacing: 1,
                     align: 'right',
-                    width: largura,
+                    width: cellW - 4,
                 });
-            }
+            });
         };
-        this.doc.fontSize(6).font('Times-Bold').text('TOTAL DO IBS / CBS / IS', left, base, { characterSpacing: 0.5 });
-        const y = base + 6;
-        celula(0, y, 'VALOR DA CBS', ibsCbs?.gCBS?.vCBS);
-        celula(1, y, 'VALOR DO IBS UF', ibsCbs?.gIBS?.gIBSUF?.vIBSUF);
-        celula(2, y, 'VALOR DO IBS MUNICÍPIO', ibsCbs?.gIBS?.gIBSMun?.vIBSMun);
-        celula(3, y, 'VALOR DO IMPOSTO SELETIVO', is?.vIS);
-        if (linhas > 1) {
-            const mono = ibsCbs.gMono;
-            celula(0, y + 23, 'VALOR DO IBS MONOFÁSICO', mono?.vIBSMono);
-            celula(1, y + 23, 'VALOR DA CBS MONOFÁSICA', mono?.vCBSMono);
-            celula(2, y + 23, 'VALOR DO IBS MONOFÁSICO POR RETENÇÃO', mono?.vIBSMonoReten);
-            celula(3, y + 23, 'VALOR DA CBS MONOFÁSICA POR RETENÇÃO', mono?.vCBSMonoReten);
+        this.linhasIcmsOpcionais.forEach((linha, i) => drawLinha(linha, topDestinatario + 166 + i * 23));
+        const icmsExtra = this.linhasIcmsOpcionais.length * 23;
+
+        /** TOTAL DO IBS / CBS / IS (NT 2026.010 §4.1) — logo após o total do ICMS/IPI */
+        const _buildTotalRtc = () => {
+            if (!this.totaisRtc) return;
+            const topRtc = topDestinatario + 169 + icmsExtra;
+            const cellW = 566.93 / 4;
+            this.doc.fontSize(6).font('Times-Bold').text('TOTAL DO IBS / CBS / IS', left, topRtc, {
+                characterSpacing: 0.5,
+            });
+            const linhas = [this.totaisRtc.principais];
+            if (this.totaisRtc.monofasicos.length > 0) linhas.push(this.totaisRtc.monofasicos);
+            linhas.forEach((campos, i) => {
+                const y = topRtc + 6 + i * 23;
+                campos.forEach((campo, j) => {
+                    const x = left + j * cellW;
+                    this.doc.rect(x, y, cellW, 23).stroke();
+                    this.doc.fontSize(campo.rotulo.length > 28 ? 4.2 : 5).font('Times-Roman').text(campo.rotulo, x + 4, y + 5, {
+                        characterSpacing: 0.3,
+                        width: cellW - 6,
+                        lineBreak: false,
+                    });
+                    this.doc.fontSize(8).text(this.formatDecimal(campo.valor), x, y + 13, {
+                        characterSpacing: 1,
+                        align: 'right',
+                        width: cellW - 4,
+                    });
+                });
+            });
         }
+        _buildTotalRtc();
+
+        /** CÁLCULO DO ISSQN (NT 2026.010 §4.4) — só quando o XML traz ISSQNtot */
+        if (this.issqn) {
+            const topIssqn = topDestinatario + 169 + icmsExtra + this.rtcTotOffset;
+            this.doc.fontSize(6).font('Times-Bold').text('CÁLCULO DO ISSQN', left, topIssqn, {
+                characterSpacing: 0.5,
+            });
+            const campos = this.issqn.map((c, i) => i === 0 ? { ...c, valor: c.valor } : c);
+            const cellW = 566.93 / 4;
+            campos.forEach((campo, j) => {
+                const x = left + j * cellW;
+                this.doc.rect(x, topIssqn + 6, cellW, 23).stroke();
+                this.doc.fontSize(5).font('Times-Roman').text(campo.rotulo, x + 4, topIssqn + 11, { characterSpacing: 0.3, width: cellW - 6, lineBreak: false });
+                // a inscrição municipal é texto; os demais campos são valores
+                const texto = j === 0 ? String(campo.valor ?? '') : (campo.valor === undefined || campo.valor === '' ? '' : this.formatDecimal(campo.valor));
+                this.doc.fontSize(8).text(texto, x, topIssqn + 19, { characterSpacing: 1, align: j === 0 ? 'left' : 'right', width: cellW - 4 });
+            });
+        }
+
     }
 
     _builTransporte() {
         const { top, left } = this.doc.page.margins;
         this.setLineStyle(0.75, '#1c1c1c');
-        const topDestinatario = top + 233 + this.faturaOffset + this.ibsCbsOffset;
+        const topDestinatario = top + 233 + this.faturaOffset + this.crtOffset + this.rtcTotOffset + this.opcionaisOffset;
 
         const getModFrete = () => {
             // * 0=Contratação do Frete por conta do Remetente (CIF)
@@ -1035,14 +1048,18 @@ class NFeGerarDanfe {
     }
 
     _buildProdutos() {
+        if (this.usarLeiauteRtc) {
+            this._buildProdutosRtc();
+            return;
+        }
         const { left } = this.doc.page.margins;
         this.setLineStyle(0.75, '#1c1c1c');
 
-        this.doc.fontSize(6).font('Times-Bold').fillColor('black').text('DADOS DO PRODUTO / SERVIÇOS', left, 452 + this.faturaOffset + this.ibsCbsOffset, {
+        this.doc.fontSize(6).font('Times-Bold').fillColor('black').text('DADOS DO PRODUTO / SERVIÇOS', left, 452 + this.faturaOffset + this.crtOffset + this.rtcTotOffset + this.opcionaisOffset, {
             characterSpacing: 0.5,
         });
 
-        const tableTop = 458 + this.faturaOffset + this.ibsCbsOffset;
+        const tableTop = 458 + this.faturaOffset + this.crtOffset + this.rtcTotOffset + this.opcionaisOffset;
         const defaultItemHeight = 15;
         let y = tableTop;
         let currentPage = 0;
@@ -1309,15 +1326,7 @@ class NFeGerarDanfe {
                 align: 'right'
             });
 
-            // Correção do Vanir (NT 2026.010, item 4.3): IBS/CBS/IS do item numa faixa embaixo dele.
-            const ibsCbs = this.textoIbsCbsDoItem(item);
-            if (!ibsCbs) return itemHeight;
-            this.doc.font('Times-Roman').fontSize(5.5);
-            const alturaIbs = Math.max(8, this.doc.heightOfString(ibsCbs, { width: 560 }) + 3);
-            this.doc.rect(left, top + itemHeight, 566.93, alturaIbs).stroke();
-            this.doc.text(ibsCbs, left + 3, top + itemHeight + 1.8, { width: 560, characterSpacing: 0.2 });
-            this.doc.fontSize(6);
-            return itemHeight + alturaIbs;
+            return itemHeight;
         };
 
         header(tableTop);
@@ -1346,6 +1355,165 @@ class NFeGerarDanfe {
             }
         } else {
             createTable(this.det);
+        }
+    }
+
+    /**
+     * Grade "Dados dos Produtos/Serviços" no leiaute da NT 2026.010 (modelo Vertical):
+     * DESCRIÇÃO | CST/CFOP | QTD/UN | VLR UNIT | VLR TOTAL | BASES DE CÁLCULO | ALÍQUOTAS | VALOR DOS TRIBUTOS
+     */
+    _buildProdutosRtc() {
+        const { left } = this.doc.page.margins;
+        this.setLineStyle(0.75, '#1c1c1c');
+
+        const cols = [
+            { key: 'desc', w: 142, title: 'DESCRIÇÃO DO PRODUTO / SERVIÇO' },
+            { key: 'cst', w: 50, title: 'CST /\nCFOP' },
+            { key: 'qtd', w: 46, title: 'QTD / UN' },
+            { key: 'unit', w: 46, title: 'VLR UNIT' },
+            { key: 'total', w: 46, title: 'VLR TOTAL' },
+            { key: 'bases', w: 78, title: 'BASES DE CÁLCULO' },
+            { key: 'aliq', w: 78, title: 'ALÍQUOTAS' },
+            { key: 'valores', w: 80.93, title: 'VALOR DOS TRIBUTOS' },
+        ] as const;
+        const xs: number[] = [];
+        cols.reduce((acc, c) => { xs.push(acc); return acc + c.w; }, left);
+
+        const defaultItemHeight = 15;
+        const lineH = 6.6;
+        const fmt = (v: unknown) => this.formatDecimal(v as any);
+        const pct = (v: unknown) => `${this.formatDecimal(v as any)}%`;
+        const linha = (rotulo: string, valor: string) => ({ rotulo, valor });
+
+        const title = (y: number) => {
+            this.doc.fontSize(6).font('Times-Bold').fillColor('black').text('DADOS DO PRODUTO / SERVIÇOS', left, y, {
+                characterSpacing: 0.5,
+            });
+        };
+        const header = (top: number) => {
+            cols.forEach((c, i) => {
+                this.doc.rect(xs[i], top, c.w, defaultItemHeight).fillAndStroke('#DDDDDD', '#1c1c1c');
+                this.setLineStyle(0.75, '#1c1c1c');
+                const duasLinhas = c.title.includes('\n');
+                this.doc.font('Times-Roman').fontSize(5.7).text(c.title, xs[i], top + (duasLinhas ? 2.8 : 5.4), {
+                    width: c.w,
+                    align: 'center',
+                });
+            });
+        };
+
+        const montaCelulas = (item: DetProd) => {
+            const rtc = getItemRtc(item.imposto);
+            const icms = item.imposto.ICMS as ICMS | undefined;
+            const CST = icms ? getCstOrCsosn(icms) : '';
+            const ipi = item.imposto.IPI?.IPITrib as any;
+
+            let vBC = '0,00', vICMS = '0,00', pICMS = '0,00';
+            if (icms) {
+                const grupo = Object.values(icms)[0] as any;
+                if (grupo) {
+                    vBC = fmt(grupo.vBC);
+                    vICMS = fmt(grupo.vICMS);
+                    pICMS = fmt(grupo.pICMS);
+                }
+            }
+
+            const bases = [linha('ICMS', vBC)];
+            const aliq = [linha('ICMS', `${pICMS}%`)];
+            const valores = [linha('ICMS', vICMS)];
+
+            if (rtc.temIBSCBS) {
+                bases.push(linha('IBS/CBS', fmt(rtc.vBC)));
+                aliq.push(linha('IBS UF', pct(rtc.pIBSUF)), linha('IBS MUN', pct(rtc.pIBSMun)), linha('CBS', pct(rtc.pCBS)));
+                valores.push(linha('IBS UF', fmt(rtc.vIBSUF)), linha('IBS MUN', fmt(rtc.vIBSMun)), linha('CBS', fmt(rtc.vCBS)));
+            }
+            if (rtc.temIS) {
+                bases.push(linha('IS', fmt(rtc.vBCIS)));
+                aliq.push(linha('IS', pct(rtc.pIS)));
+                valores.push(linha('IS', fmt(rtc.vIS)));
+            }
+            if (ipi) {
+                bases.push(linha('IPI', fmt(ipi.vBC)));
+                aliq.push(linha('IPI', pct(ipi.pIPI)));
+                valores.push(linha('IPI', fmt(ipi.vIPI)));
+            }
+
+            const complementos = [
+                item.prod.NCM ? `NCM ${item.prod.NCM}` : '',
+                rtc.cClassTrib ? `cClassTrib ${rtc.cClassTrib}` : '',
+            ].filter(Boolean).join('  ');
+            const desc = [item.prod.xProd || '', item.infAdProd || '', complementos].filter(Boolean).join('\n');
+
+            const quant = parseFloat(String(item.prod.qCom || item.prod.qTrib)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+            return { desc, CST, bases, aliq, valores, quant };
+        };
+
+        const row = (top: number, item: DetProd) => {
+            const c = montaCelulas(item);
+            this.doc.font('Times-Roman').fontSize(6);
+            const descH = this.doc.heightOfString(c.desc, { width: cols[0].w - 6 });
+            const maxLinhas = Math.max(c.bases.length, c.aliq.length, c.valores.length);
+            const itemHeight = Math.max(defaultItemHeight, descH + 8, maxLinhas * lineH + 6);
+
+            cols.forEach((col, i) => this.doc.rect(xs[i], top, col.w, itemHeight).stroke());
+
+            this.doc.fontSize(6);
+            this.doc.text(c.desc, xs[0] + 3, top + 4, { width: cols[0].w - 6 });
+            this.doc.text(`CST ${c.CST}\nCFOP ${item.prod.CFOP || ''}`, xs[1] + 2, top + 4, { width: cols[1].w - 4 });
+            this.doc.text(`${c.quant}\n${item.prod.uCom || item.prod.uTrib || ''}`, xs[2], top + 4, { width: cols[2].w - 2, align: 'right' });
+            const vUn = parseFloat(String(item.prod.vUnCom || item.prod.vUnTrib || '0'));
+            this.doc.text(vUn.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), xs[3], top + 4, { width: cols[3].w - 2, align: 'right' });
+            this.doc.text(fmt(item.prod.vProd), xs[4], top + 4, { width: cols[4].w - 2, align: 'right' });
+
+            const lista = (idx: number, linhas: { rotulo: string; valor: string }[]) => {
+                linhas.forEach((l, n) => {
+                    const y = top + 4 + n * lineH;
+                    this.doc.text(l.rotulo, xs[idx] + 3, y, { width: cols[idx].w / 2, lineBreak: false });
+                    this.doc.text(l.valor, xs[idx], y, { width: cols[idx].w - 3, align: 'right', lineBreak: false });
+                });
+            };
+            lista(5, c.bases);
+            lista(6, c.aliq);
+            lista(7, c.valores);
+
+            return itemHeight;
+        };
+
+        const tableTop = 458 + this.faturaOffset + this.crtOffset + this.rtcTotOffset + this.opcionaisOffset;
+        let y = tableTop;
+
+        const limite = this.doc.page.height - 160;
+        const itens = Array.isArray(this.det) ? this.det : [this.det];
+
+        const estimaAltura = (item: DetProd) => {
+            const c = montaCelulas(item);
+            this.doc.font('Times-Roman').fontSize(6);
+            return Math.max(defaultItemHeight, this.doc.heightOfString(c.desc, { width: cols[0].w - 6 }) + 8, Math.max(c.bases.length, c.aliq.length, c.valores.length) * lineH + 6);
+        };
+
+        // Sem espaço para o primeiro item na página 1 (muitos quadros facultativos): a grade começa na página seguinte
+        if (tableTop + 15 + estimaAltura(itens[0]) > limite) {
+            this.doc.addPage();
+            y = 185;
+            title(175);
+            header(185);
+        } else {
+            title(452 + this.faturaOffset + this.crtOffset + this.rtcTotOffset + this.opcionaisOffset);
+            header(tableTop);
+        }
+
+        for (const item of itens) {
+            // estima altura para decidir quebra de página antes de desenhar
+            const c = montaCelulas(item);
+            this.doc.font('Times-Roman').fontSize(6);
+            const estimada = Math.max(defaultItemHeight, this.doc.heightOfString(c.desc, { width: cols[0].w - 6 }) + 8, Math.max(c.bases.length, c.aliq.length, c.valores.length) * lineH + 6);
+            if (y + 15 + estimada > limite) {
+                this.doc.addPage();
+                y = 185;
+                title(175);
+                header(185);
+            }
+            y += row(y + 15, item);
         }
     }
 
@@ -1404,12 +1572,20 @@ class NFeGerarDanfe {
 
             this.doc.pipe(fs.createWriteStream(this.outputPath));
 
+            if (this.paisagem) {
+                renderPaisagem(this);
+                this.doc.end();
+                return {
+                    message: `  DANFE Gerada em '${this.outputPath}'`,
+                    success: true,
+                };
+            }
+
             this.drawHeader(true);
 
             this._buildDestinatario();
             this._buildFatura();
             this._builCalculoImposto();
-            this._buildTotalIbsCbs();
             this._builTransporte();
 
             this.doc.on('pageAdded', () => {
