@@ -27,6 +27,8 @@ import { generateQRCodeURLOffline, generateQRCodeURLOnline } from './util/NFEQRC
 
 const T_MED = 5; // Tempo médio de resposta padrão em segundos
 
+const MODELO_SVC: Record<number, string> = { 6: 'NFeSVC-AN', 7: 'NFeSVC-RS' };
+
 export class NFEAutorizacaoService extends BaseNFE implements NFEAutorizacaoServiceImpl {
     xmlNFe: string[];
 
@@ -70,6 +72,7 @@ export class NFEAutorizacaoService extends BaseNFE implements NFEAutorizacaoServ
 
     protected getModelo(data: NFe): string {
         const notas = Array.isArray(data.NFe) ? data.NFe : [data.NFe];
+<<<<<<< HEAD
         // tpEmis 6 (SVC-AN) ou 7 (SVC-RS): o lote vai à SVC. Um lote não mistura autorizadoras.
         const svcs = new Set(notas.map(nota => modeloSvcPorTpEmis(nota.infNFe.ide.tpEmis) ?? ''));
         if (svcs.size > 1) {
@@ -77,6 +80,18 @@ export class NFEAutorizacaoService extends BaseNFE implements NFEAutorizacaoServ
         }
         const [svc] = [...svcs];
         if (svc) return svc;
+=======
+
+        // Em contingência SVC a nota é autorizada pela SEFAZ Virtual, e não pela UF do emitente
+        const svcs = new Set(notas.map(nota => MODELO_SVC[nota.infNFe.ide.tpEmis]));
+        if (svcs.size > 1) {
+            throw new Error('NFE_Autorizacao: o lote mistura notas com tpEmis de autorizadores diferentes. Envie as notas em contingência SVC-AN (tpEmis=6) e SVC-RS (tpEmis=7) em lotes separados.');
+        }
+
+        const [svc] = svcs;
+        if (svc) return svc;
+
+>>>>>>> bd54cdfc21dfac7be1784b89452bdcafe14d334e
         return notas.some(nota => !nota.infNFe.emit.IE) ? 'NFeSVRS' : super.getModelo(data);
     }
 

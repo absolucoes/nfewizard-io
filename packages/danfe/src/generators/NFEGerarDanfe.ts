@@ -22,6 +22,7 @@ import { ICMS, IPI, DetProd, Ide, Dest, Emit, Total, Transp, InfAdic, Vol, ProtN
 import { format, parseISO } from 'date-fns';
 import PDFDocument from 'pdfkit';
 import { ValidaCPFCNPJ } from '@nfewizard/shared';
+import { consolidarVolumes } from './utils/consolidarVolumes';
 import { getCstOrCsosn } from './utils/getCstOrCsosn';
 import { dataHoraDoXml } from './utils/dataHoraDoXml.js';
 import { MARGENS_PAISAGEM, renderPaisagem } from './NFEDanfePaisagem';
@@ -893,9 +894,9 @@ class NFeGerarDanfe {
         const _buildVolumeTransporte = () => {
             if (this.transp.vol) {
                 /** Posição da primeira linha */
-                let topTrnasport = topDestinatario + 166;
-                let topTrnasportTitle = topDestinatario + 171;
-                let topTrnasportValue = topDestinatario + 181;
+                const topTrnasport = topDestinatario + 166;
+                const topTrnasportTitle = topDestinatario + 171;
+                const topTrnasportValue = topDestinatario + 181;
 
                 const createVolume = (vol: Vol) => {
                     this.doc.rect(left, topTrnasport, 68.5, 23).stroke();
@@ -943,19 +944,10 @@ class NFeGerarDanfe {
                     this.doc.fontSize(8).text(vol?.pesoL ? this.formatDecimal(vol.pesoL, 3, 3) : '', left + 475.5, topTrnasportValue, {
                         characterSpacing: 1,
                     });
-                    /** Define posição da nova linha */
-                    topTrnasport = topTrnasport + 23;
-                    topTrnasportTitle = topTrnasportTitle + 23;
-                    topTrnasportValue = topTrnasportValue + 23;
-                }
+                };
 
-                if (this.transp.vol instanceof Array) {
-                    for (let vol of this.transp.vol) {
-                        createVolume(vol);
-                    }
-                } else {
-                    createVolume(this.transp.vol);
-                }
+                const volume = Array.isArray(this.transp.vol) ? consolidarVolumes(this.transp.vol) : this.transp.vol;
+                if (volume) createVolume(volume);
 
             }
 
