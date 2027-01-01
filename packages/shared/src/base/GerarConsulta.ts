@@ -78,7 +78,11 @@ class GerarConsulta implements GerarConsultaImpl {
             }
 
             // Capturando a url do método para o namespace xmlns
+<<<<<<< HEAD
             const { method, action } = this.utility.getSoapInfo(mod === 'NFeSVRS' || mod === 'NFeSVC-AN' || mod === 'NFeSVC-RS' ? 'SVRS' : config.dfe.UF, metodo);
+=======
+            const { method, action } = this.utility.getSoapInfo(mod.startsWith('NFeSV') ? mod.slice(3) : config.dfe.UF, metodo);
+>>>>>>> bd54cdfc21dfac7be1784b89452bdcafe14d334e
 
             const xmlFormated = this.createSoapEnvelop(xmlConsulta, metodo, method, rootTag, tag, dadosMsgTag);
 
