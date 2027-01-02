@@ -140,6 +140,7 @@ type UmOuVarios<T> = T | T[];
 export interface NFSeValoresDPS {
     vServPrest?: { vReceb?: Escalar; vServ?: Escalar };
     vDescCondIncond?: { vDescIncond?: Escalar; vDescCond?: Escalar };
+<<<<<<< HEAD
     /** Leiaute 1.01: dedução/redução por valor, percentual ou documentos. */
     vDedRed?: { pDR?: Escalar; vDR?: Escalar; documentos?: { docDedRed?: UmOuVarios<NFSeDocDedRed> } };
     /** Leiaute da NT 009: ajuste da base de cálculo por percentual, valor ou documentos. */
@@ -148,6 +149,12 @@ export interface NFSeValoresDPS {
         vAjusteBCISSQN?: Escalar;
         documentos?: { docAjusteBC?: UmOuVarios<NFSeDocAjusteBC> };
     };
+=======
+    /** Leiaute 1.01 */
+    vDedRed?: { pDR?: Escalar; vDR?: Escalar };
+    /** Leiaute 1.02 (substitui vDedRed) */
+    vAjusteBC?: { pAjusteBCISSQN?: Escalar; vAjusteBCISSQN?: Escalar };
+>>>>>>> bd54cdfc21dfac7be1784b89452bdcafe14d334e
     trib?: {
         tribMun?: NFSeTribMun;
         tribFed?: NFSeTribFed;
@@ -183,6 +190,10 @@ export interface NFSeInfDPS {
 
 export interface NFSeValoresNota {
     vCalcDR?: Escalar;
+<<<<<<< HEAD
+=======
+    /** Leiaute 1.02: ajuste da BC do ISSQN calculado pelo Sistema Nacional */
+>>>>>>> bd54cdfc21dfac7be1784b89452bdcafe14d334e
     vCalcAjusteBCISSQN?: Escalar;
     tpBM?: Escalar;
     vCalcBM?: Escalar;
@@ -1019,7 +1030,11 @@ class NFSeDanfeGenerator {
         }
 
         this.drawRow([
+<<<<<<< HEAD
             ...deducaoCells,
+=======
+            { label: 'Deduções / Reduções', value: this.formatDecimal(this.getDeducoes()), flex: 1, align: 'right' },
+>>>>>>> bd54cdfc21dfac7be1784b89452bdcafe14d334e
             { label: 'Base de cálculo', value: this.formatDecimal(valoresNota?.vBC), flex: 1, align: 'right' },
             {
                 label: 'Alíquota (%)',
@@ -1122,6 +1137,17 @@ class NFSeDanfeGenerator {
         if (cells.length > 0) this.drawRow(cells);
     }
 
+    /**
+     * Deduções/reduções da BC do ISSQN: vDedRed no leiaute 1.01; no 1.02, a soma usada no
+     * cálculo da vBC (vAjusteBCISSQN informado + vCalcAjusteBCISSQN calculado).
+     */
+    private getDeducoes(): Escalar | undefined {
+        const { vDedRed, vAjusteBC } = this.infDPS.valores ?? {};
+        const calculado = this.infNFSe.valores?.vCalcAjusteBCISSQN;
+        if (vAjusteBC?.vAjusteBCISSQN === undefined && calculado === undefined) return vDedRed?.vDR;
+        return this.parseDecimal(vAjusteBC?.vAjusteBCISSQN) + this.parseDecimal(calculado);
+    }
+
     _buildTotais() {
         const valores = this.infDPS.valores;
         const valoresNota = this.infNFSe.valores;
@@ -1129,7 +1155,11 @@ class NFSeDanfeGenerator {
         const vServ = this.parseDecimal(valores?.vServPrest?.vServ);
         const vDescontos = this.parseDecimal(valores?.vDescCondIncond?.vDescIncond)
             + this.parseDecimal(valores?.vDescCondIncond?.vDescCond)
+<<<<<<< HEAD
             + this.getDeducao().valor;
+=======
+            + this.parseDecimal(this.getDeducoes());
+>>>>>>> bd54cdfc21dfac7be1784b89452bdcafe14d334e
 
         this.sectionTitle('VALORES DA NFS-e');
 
